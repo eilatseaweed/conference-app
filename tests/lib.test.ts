@@ -5,7 +5,7 @@ import { checklistFor, ISAP_2027 } from "../src/lib/templates";
 import { byTopic, contacts } from "../src/lib/captures";
 import { inShekels, toCsv, totals } from "../src/lib/expenses";
 import { dragBox, FULL } from "../src/lib/crop";
-import { draftExpenseForm, formTotals } from "../src/lib/expenseForm";
+import { draftExpenseForm, formTotals, scopeOf } from "../src/lib/expenseForm";
 import { dayRate, draftRequest, lodgingCap, parseInstitution, requestTotal, type Rates } from "../src/lib/request";
 import type { Capture, ConfEvent, Conference, Expense } from "../src/lib/types";
 
@@ -165,6 +165,17 @@ describe("institute expense form", () => {
   it("claims meals by receipt when there is no allowance", () => {
     const t = formTotals({ ...form, days: "", advance: "", usdRate: "" }, [expense({ amount: 50, category: "food" })]);
     expect(t).toMatchObject({ total: 50, balance: 50, mealsLeftOut: 0, needsUsdRate: false });
+  });
+  it("reports a trip in Israel in shekels, with meals and without the dollar fields", () => {
+    const rows = [expense({ amount: 50, category: "food" }), expense({ amount: 300, category: "lodging" })];
+    expect(formTotals({ ...form, usdRate: "", advanceIls: "100" }, rows, "israel"))
+      .toMatchObject({ total: 350, allowance: 0, advance: 100, balance: 250, mealsLeftOut: 0, needsUsdRate: false });
+  });
+  it("starts from the country, also for forms saved before the choice existed", () => {
+    expect(draftExpenseForm({ ...conference, country: "ישראל" }, [], rates, "א").scope).toBe("israel");
+    expect(scopeOf({ ...form, scope: undefined }, "אוסטרליה")).toBe("abroad");
+    expect(scopeOf({ ...form, scope: undefined }, "ישראל")).toBe("israel");
+    expect(scopeOf({ ...form, scope: "abroad" }, "ישראל")).toBe("abroad");
   });
 });
 

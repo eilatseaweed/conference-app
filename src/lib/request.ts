@@ -82,6 +82,7 @@ const ALIASES: Record<string, string> = {
 };
 export const sameCountry = (country: string) => ALIASES[plain(country)] ?? plain(country);
 export const isAbroad = (country: string) => !!plain(country) && plain(country) !== "ישראל";
+export const inIsrael = (country: string) => plain(country) === "ישראל";
 export const isUplifted = (country: string, rates: Rates) =>
   rates.upliftCountries.some((c) => sameCountry(c) === sameCountry(country));
 

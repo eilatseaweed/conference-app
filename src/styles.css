@@ -145,7 +145,7 @@ th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: sta
 .nowrap { white-space: nowrap; }
 .summary { width: auto; min-width: 260px; }
 .total { font-weight: 700; }
-.receipt { margin: 0; }
+.receipt { display: grid; gap: 8px; justify-items: start; margin: 0; }
 .receipt img { max-width: 100%; max-height: 520px; border-radius: 6px; }
 article { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
 
@@ -153,9 +153,10 @@ article { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); paddin
   :root { --ink: #000; --soft: #444; --bg: #fff; --surface: #fff; --line: #999; --wash: #fff; --sea: #000; --late: #000; color-scheme: light; }
   .no-print, .toast { display: none; }
   .page { max-width: none; padding: 0; }
-  tr, figure, article, h2 { break-inside: avoid; }
-  h2, h3 { break-after: avoid; }
-  .receipt img { max-height: 230mm; }
+  tr, article, h2, img { break-inside: avoid; }
+  h2, h3, figcaption { break-after: avoid; }
+  .receipt { display: block; margin-bottom: 6mm; }
+  .receipt img { display: block; max-height: 230mm; margin-top: 2mm; }
 }
 
 .request { gap: 28px; }

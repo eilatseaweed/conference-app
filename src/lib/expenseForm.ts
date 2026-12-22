@@ -1,10 +1,13 @@
 import { inShekels } from "./expenses";
 import { tripDays } from "./schedule";
-import { dayRate, type Rates, type TravelRequest } from "./request";
+import { dayRate, inIsrael, type Rates, type TravelRequest } from "./request";
 import type { ConfEvent, Conference, Expense, ExpenseCategory } from "./types";
 
 /** What the institute's expense form needs beyond the expenses themselves. */
+export type Scope = "abroad" | "israel";
 export type ExpenseForm = {
+  /** Missing in forms saved before the choice existed; read it with scopeOf. */
+  scope?: Scope;
   name: string;
   idNumber: string;
   budgetItem: string;
@@ -18,17 +21,26 @@ export type ExpenseForm = {
   noReceiptNights: string;
   noReceiptRate: string;
   usdRate: string;
+  /** In dollars, for a trip abroad. */
   advance: string;
+  /** In shekels, for a trip in Israel. */
+  advanceIls?: string;
   signature: string;
   signedOn: string;
 };
 
-export type LineKey = "flight" | "domesticFlight" | "fees" | "lodging" | "car" | "carInsurance" | "fuel" | "conference" | "phone" | "local" | "other";
+export type LineKey = "flight" | "domesticFlight" | "fees" | "lodging" | "car" | "carInsurance" | "fuel" | "conference" | "phone" | "local" | "food" | "other";
 const LINE_OF: Record<ExpenseCategory, LineKey> = {
   flight: "flight", domestic_flight: "domesticFlight", visa: "fees", insurance: "fees", lodging: "lodging",
   car: "car", car_insurance: "carInsurance", fuel: "fuel", registration: "conference", communication: "phone",
-  transport: "local", other: "other", food: "other",
+  transport: "local", other: "other", food: "food",
 };
+/** Line names for a trip in Israel. The institute's own form and its numbering cover trips abroad only. */
+export const ISRAEL_LINES: Record<LineKey, string> = {
+  flight: "טיסות", domesticFlight: "טיסות פנים", fees: "ביטוח ואגרות", lodging: "לינה", car: "השכרת רכב", carInsurance: "ביטוח רכב",
+  fuel: "דלק וחנייה", conference: "הרשמה לכנס", phone: "תקשורת", local: "מוניות ותחבורה ציבורית", food: "אוכל", other: "אחר",
+};
+export const scopeOf = (form: ExpenseForm, country: string): Scope => form.scope ?? (inIsrael(country) ? "israel" : "abroad");
 export type Amount = { currency: string; amount: number; rate: number | null; shekels: number; items: number[] };
 
 const round = (n: number, digits = 2) => Math.round(n * 10 ** digits) / 10 ** digits;
@@ -52,7 +64,9 @@ export function formLines(expenses: Expense[], hasAllowance: boolean): Record<Li
   return lines;
 }
 
-export function formTotals(form: ExpenseForm, expenses: Expense[]) {
+export function formTotals(saved: ExpenseForm, expenses: Expense[], scope: Scope = "abroad") {
+  // Values typed before switching to a trip in Israel stay saved, but do not count.
+  const form = scope === "israel" ? { ...saved, days: "", noReceiptNights: "", advance: "", usdRate: "" } : saved;
   const rate = num(form.usdRate);
   const allowanceUsd = round(num(form.days) * num(form.dayRate));
   const noReceiptUsd = round(num(form.noReceiptNights) * num(form.noReceiptRate));
@@ -64,7 +78,7 @@ export function formTotals(form: ExpenseForm, expenses: Expense[]) {
   const counted = expenses.filter((e) => !(hasAllowance && e.category === "food"));
   const mine = counted.filter((e) => e.paid_by === "me").reduce((t, e) => t + (inShekels(e) ?? 0), 0);
   const total = round(spent + allowance + noReceipt);
-  const advance = round(num(form.advance) * rate);
+  const advance = scope === "israel" ? round(num(form.advanceIls ?? "")) : round(num(form.advance) * rate);
   return {
     lines, allowanceUsd, allowance, noReceiptUsd, noReceipt, total, advance,
     /** Positive: owed to the traveller. What the institute paid directly is in the total but not here. */
@@ -80,6 +94,7 @@ export function draftExpenseForm(c: Conference, events: ConfEvent[], rates: Rate
   const rate = request?.currency === "USD" && request.stays[0]?.dayRate
     ? request.stays[0].dayRate : String(dayRate({ country: c.country, lodging: "receipts" }, rates) ?? "");
   return {
+    scope: inIsrael(c.country) ? "israel" : "abroad",
     name: request?.name || name, idNumber: "", budgetItem: request?.budgetItem ?? "", requisition: "", requisitionTotal: "",
     from: days[0]!, to: days.at(-1)!,
     purpose: `${[c.city, c.country].filter(Boolean).join(", ")}: ${request?.legs[0]?.purpose || `השתתפות בכנס ${c.name}`}`,
