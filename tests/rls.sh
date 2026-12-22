@@ -13,5 +13,7 @@ sql -f tests/supabase-stub.sql
 sql -f supabase/migrations/0001_init.sql
 sql -f supabase/migrations/0002_expenses_captures_places.sql
 sql -f supabase/migrations/0002_expenses_captures_places.sql  # must be safe to repeat
+sql -f supabase/migrations/0003_institute_forms.sql
+sql -f supabase/migrations/0003_institute_forms.sql
 sql -f tests/rls.sql
 echo "RLS checks passed"

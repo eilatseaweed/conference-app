@@ -1,3 +1,6 @@
+import type { ExpenseForm } from "./expenseForm";
+import type { Institution, TravelRequest } from "./request";
+
 export type Conference = {
   id: string;
   name: string;
@@ -50,7 +53,7 @@ export type StoredFile = {
 };
 
 export type ExpenseCategory =
-  | "flight" | "lodging" | "transport" | "food" | "registration" | "insurance" | "visa" | "communication" | "other";
+  | "flight" | "domestic_flight" | "lodging" | "transport" | "car" | "car_insurance" | "fuel" | "food" | "registration" | "insurance" | "visa" | "communication" | "other";
 export type Expense = {
   id: string;
   conference_id: string;
@@ -92,9 +95,15 @@ export type Place = {
   notes: string;
 };
 
+export type Forms = { request: TravelRequest; expenses: ExpenseForm };
+export type FormKind = keyof Forms;
+export type SavedForm = { id: string; conference_id: string; kind: FormKind; data: Forms[FormKind] };
+
 export type Tables = {
   conferences: Conference; events: ConfEvent; tasks: Task; files: StoredFile;
   expenses: Expense; captures: Capture; places: Place;
+  institutions: { id: string; data: Institution };
+  forms: SavedForm;
 };
 export type Table = keyof Tables;
 export type Draft<T> = Omit<T, "id">;
@@ -124,11 +133,15 @@ export const FILE_CATEGORIES: Record<Exclude<FileCategory, "receipt" | "capture"
 };
 export const EXPENSE_CATEGORIES: Record<ExpenseCategory, string> = {
   flight: "טיסות",
+  domestic_flight: "טיסות פנים",
   lodging: "לינה",
-  transport: "תחבורה",
+  transport: "מוניות ותחבורה ציבורית",
+  car: "השכרת רכב",
+  car_insurance: "ביטוח רכב",
+  fuel: "דלק וחנייה",
   food: "אוכל",
   registration: "דמי הרשמה",
-  insurance: "ביטוח",
+  insurance: "ביטוח נסיעות",
   visa: "ויזה",
   communication: "תקשורת",
   other: "אחר",

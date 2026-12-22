@@ -8,7 +8,7 @@ export function useData(store: Store, onError: (error: unknown) => void) {
   const [data, setData] = useState<Data | null>(null);
 
   const reload = useCallback(async () => {
-    const [conferences, events, tasks, files, expenses, captures, places] = await Promise.all([
+    const [conferences, events, tasks, files, expenses, captures, places, institutions, forms] = await Promise.all([
       store.list("conferences"),
       store.list("events"),
       store.list("tasks"),
@@ -16,11 +16,13 @@ export function useData(store: Store, onError: (error: unknown) => void) {
       store.list("expenses"),
       store.list("captures"),
       store.list("places"),
+      store.list("institutions"),
+      store.list("forms"),
     ]);
     conferences.sort((a, b) => a.start_date.localeCompare(b.start_date));
     tasks.sort((a, b) => a.position - b.position);
     expenses.sort((a, b) => a.date.localeCompare(b.date));
-    setData({ conferences, events, tasks, files, expenses, captures, places });
+    setData({ conferences, events, tasks, files, expenses, captures, places, institutions, forms });
   }, [store]);
 
   useEffect(() => {

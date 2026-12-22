@@ -30,7 +30,8 @@ export function Expenses({ store, user, run, conference, expenses, files }: Prop
           {gaps && <p className="late">{gaps}</p>}
           <div className="actions">
             <button className="primary" onClick={() => setEditing("new")}>הוספת הוצאה</button>
-            <a className="button" href={`#/${conference.id}/expense-report`}>דו״ח הוצאות</a>
+            <a className="button" href={`#/${conference.id}/expense-form`}>טופס המוסד</a>
+            <a className="button" href={`#/${conference.id}/expense-report`}>דו״ח פשוט</a>
           </div>
           <ul className="rows">
             {expenses.map((e) => {
@@ -154,6 +155,7 @@ function ExpenseForm({ store, user, run, conference, expense, last, receipt, onC
         </select>
       </label>
       <label>פירוט<input name="description" defaultValue={expense?.description} /></label>
+      <p className="hint">בלינה ובהשכרת רכב כדאי לרשום תאריכים ומספר לילות או ימים. הם מופיעים בטופס המוסד.</p>
       <label>מי שילם
         <select name="paid_by" defaultValue={expense?.paid_by ?? "me"}>
           {Object.entries(PAID_BY).map(([id, label]) => <option key={id} value={id}>{label}</option>)}

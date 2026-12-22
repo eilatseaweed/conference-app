@@ -157,3 +157,41 @@ article { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); paddin
   h2, h3 { break-after: avoid; }
   .receipt img { max-height: 230mm; }
 }
+
+.request { gap: 28px; }
+fieldset { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.request section > button { justify-self: start; }
+details { display: grid; gap: 12px; }
+details > * + * { margin-top: 12px; }
+summary { padding: 10px 0; color: var(--sea); cursor: pointer; }
+.grand { font-size: 1.25rem; font-weight: 700; }
+.save-bar { align-items: center; }
+.signature { display: grid; gap: 8px; justify-items: start; }
+.signature canvas, .signature img { width: 100%; max-width: 420px; aspect-ratio: 3; border: 1px solid var(--line); border-radius: 8px; background: #fff; touch-action: none; }
+.letters { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: .9rem; }
+.letters li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); }
+
+.form-doc { gap: 10px; }
+.form-doc header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid #2d2f86; }
+.form-doc header img { width: 230px; max-width: 50%; background: #fff; border-radius: 4px; }
+.form-doc header p { font-size: .85rem; font-weight: 600; }
+.form-doc h1 { font-size: 1.3rem; text-align: center; padding: 6px 0; }
+.form-doc h2 { font-size: 1rem; padding-top: 6px; }
+.form-doc .block, .approvals { display: grid; gap: 6px; }
+.fill { display: inline-block; min-width: 90px; padding: 0 6px; border-bottom: 1px solid currentColor; font-weight: 600; }
+.sign-row { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 24px; padding-top: 8px; }
+.sign-row .fill { min-width: 130px; }
+.sign-row img { height: 48px; background: #fff; vertical-align: bottom; border-bottom: 1px solid currentColor; }
+
+@media print {
+  @page { size: A4; margin: 12mm 14mm; }
+  .form-doc { gap: 5px; font-size: 10pt; line-height: 1.35; }
+  .form-doc table { font-size: 9.5pt; }
+  .form-doc th, .form-doc td { padding: 3px 6px; }
+  .form-doc .letters { font-size: 9pt; gap: 2px; }
+  .form-doc .sign-row { padding-top: 5px; }
+  .approvals, .sign-row, .letters li { break-inside: avoid; }
+}
+
+.attachment { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); padding-top: 20px; }
+@media print { .attachment { break-before: page; } .form-doc small { font-size: 8pt; } }

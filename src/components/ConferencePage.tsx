@@ -7,9 +7,11 @@ import type { Data, Run } from "../useData";
 import { Captures } from "./Captures";
 import { ConferenceForm } from "./ConferenceForm";
 import { Destination } from "./Destination";
+import { ExpenseFormDocument, ExpenseFormTab } from "./ExpenseForm";
 import { Expenses } from "./Expenses";
 import { Files } from "./Files";
 import { ExpenseReport, SummaryReport } from "./Reports";
+import { RequestDocument, RequestTab } from "./TravelRequest";
 import { Schedule } from "./Schedule";
 import { Tasks } from "./Tasks";
 
@@ -28,9 +30,11 @@ export function ConferencePage({ store, user, run, conference: c, data, tab = "s
   const now = today();
   const status = c.start_date > now ? relativeDay(c.start_date) : c.end_date >= now ? "מתקיים עכשיו" : "הסתיים";
   const open = tasks.filter((t) => !t.done).length;
-  const tabs = [["schedule", "לו״ז"], ["tasks", open ? `הכנות (${open})` : "הכנות"], ["files", "קבצים"], ["expenses", "הוצאות"], ["captures", "תיעוד"], ["destination", "יעד"]] as const;
+  const tabs = [["schedule", "לו״ז"], ["tasks", open ? `הכנות (${open})` : "הכנות"], ["files", "קבצים"], ["expenses", "הוצאות"], ["captures", "תיעוד"], ["destination", "יעד"], ["request", "בקשת נסיעה"]] as const;
 
   if (tab === "expense-report") return <ExpenseReport store={store} conference={c} data={data} />;
+  if (tab === "request-form") return <RequestDocument conference={c} data={data} />;
+  if (tab === "expense-document") return <ExpenseFormDocument store={store} conference={c} data={data} />;
   if (tab === "summary-report") return <SummaryReport store={store} conference={c} data={data} />;
 
   return (
@@ -46,7 +50,7 @@ export function ConferencePage({ store, user, run, conference: c, data, tab = "s
       </header>
       <nav className="tabs" ref={tabBar}>
         {tabs.map(([id, label]) => (
-          <a key={id} href={`#/${c.id}/${id}`} aria-current={tab === id ? "page" : undefined}>{label}</a>
+          <a key={id} href={`#/${c.id}/${id}`} aria-current={tab === id || (id === "expenses" && tab === "expense-form") ? "page" : undefined}>{label}</a>
         ))}
       </nav>
       {tab === "tasks" ? <Tasks store={store} run={run} conference={c} tasks={tasks} />
@@ -54,6 +58,8 @@ export function ConferencePage({ store, user, run, conference: c, data, tab = "s
         : tab === "expenses" ? <Expenses store={store} user={user} run={run} conference={c} expenses={expenses} files={files} />
         : tab === "captures" ? <Captures store={store} user={user} run={run} conference={c} captures={captures} files={files} item={item} />
         : tab === "destination" ? <Destination store={store} run={run} conference={c} places={places} />
+        : tab === "expense-form" ? <ExpenseFormTab store={store} run={run} conference={c} data={data} />
+        : tab === "request" ? <RequestTab store={store} run={run} conference={c} data={data} />
         : <Schedule store={store} run={run} conference={c} events={events} />}
       {editing && <ConferenceForm store={store} run={run} conference={c} files={files} onClose={() => setEditing(false)} />}
     </main>

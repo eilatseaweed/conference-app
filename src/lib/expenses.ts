@@ -26,9 +26,9 @@ export function totals(expenses: Expense[]) {
 export const money = (amount: number, currency = "ILS") =>
   new Intl.NumberFormat("he-IL", { style: "currency", currency, currencyDisplay: currency === "ILS" ? "symbol" : "code" }).format(amount);
 
-/** Reference rate for a day from a free public service. Only the currency and the date are sent. */
-export async function fetchRate(currency: string, date: string): Promise<number> {
-  const response = await fetch(`https://api.frankfurter.dev/v2/rate/${currency}/ILS?date=${date}`, {
+/** Reference rate for a day, or the latest one, from a free public service. Only the currencies and the date are sent. */
+export async function fetchRate(currency: string, date?: string, into = "ILS"): Promise<number> {
+  const response = await fetch(`https://api.frankfurter.dev/v2/rate/${currency}/${into}${date ? `?date=${date}` : ""}`, {
     signal: AbortSignal.timeout(10_000),
   });
   const rate = response.ok ? Number(((await response.json()) as { rate?: unknown }).rate) : NaN;

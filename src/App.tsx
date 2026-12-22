@@ -39,6 +39,7 @@ const dataOf = (data: Data, id: string): Data => {
     conferences: data.conferences,
     events: mine(data.events), tasks: mine(data.tasks), files: mine(data.files),
     expenses: mine(data.expenses), captures: mine(data.captures), places: mine(data.places),
+    institutions: data.institutions, forms: mine(data.forms),
   };
 };
 

@@ -7,9 +7,13 @@
 ## הקמת Supabase (פעם אחת)
 
 1. ליצור פרויקט חדש ב־https://supabase.com/dashboard, או לבחור פרויקט קיים. כל השמות מתחילים ב־`conf_`, ולכן אין התנגשות עם אפליקציה אחרת.
-2. לפתוח את SQL Editor, ולהריץ לפי הסדר את `supabase/migrations/0001_init.sql` ואת `supabase/migrations/0002_expenses_captures_places.sql`.
+2. לפתוח את SQL Editor, ולהריץ לפי הסדר את `supabase/migrations/0001_init.sql`, `0002_expenses_captures_places.sql` ו־`0003_institute_forms.sql` שבאותה תיקייה.
 3. ב־Authentication לבטל הרשמה עצמאית של משתמשים חדשים (בפרויקט משותף רק אם האפליקציה האחרת לא צריכה אותה), ואז להוסיף משתמש עם מייל וסיסמה.
 4. להעתיק את כתובת הפרויקט ואת המפתח הציבורי (publishable) אל `.env.production`. לא את המפתח הסודי.
+
+## טופס בקשת נסיעה
+
+הלוגו, נוסח הטופס ותעריפי האש״ל של המוסד נטענים באפליקציה מקובץ הגדרות פרטי, ונשמרים ב־Supabase. אין להוסיף את הקובץ למאגר.
 
 ## פרסום ב־GitHub Pages
 

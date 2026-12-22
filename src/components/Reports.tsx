@@ -4,12 +4,12 @@ import { formatDate, formatRange, formatShort } from "../lib/dates";
 import { inShekels, money, toCsv, totals } from "../lib/expenses";
 import { safeUrl } from "../lib/schedule";
 import type { Store } from "../lib/store";
-import { CAPTURE_KINDS, EXPENSE_CATEGORIES, PAID_BY, type Conference } from "../lib/types";
+import { CAPTURE_KINDS, EXPENSE_CATEGORIES, PAID_BY, type Conference, type Expense, type StoredFile } from "../lib/types";
 import type { Data } from "../useData";
 import { isPhoto, Media } from "./Media";
 
 type Props = { store: Store; conference: Conference; data: Data };
-const NAME_KEY = "conf:report-name";
+export const NAME_KEY = "conf:report-name";
 
 function Report({ title, conference: c, back, actions, children }: { title: string; conference: Conference; back: string; actions?: ReactNode; children: ReactNode }) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
@@ -31,10 +31,51 @@ function Report({ title, conference: c, back, actions, children }: { title: stri
   );
 }
 
+/** Numbered in list order; the receipts below use the same numbers. */
+export function ExpenseTable({ expenses }: { expenses: Expense[] }) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead><tr><th>מס׳</th><th>תאריך</th><th>פירוט</th><th>סכום</th><th>שער</th><th>בש״ח</th><th>שילם</th></tr></thead>
+        <tbody>
+          {expenses.map((e, i) => {
+            const shekels = inShekels(e);
+            return (
+              <tr key={e.id}>
+                <td>{i + 1}</td><td className="nowrap">{formatShort(e.date)}</td>
+                <td>{EXPENSE_CATEGORIES[e.category]}{e.description && `: ${e.description}`}</td>
+                <td className="nowrap">{money(e.amount, e.currency)}</td>
+                <td>{e.currency === "ILS" ? "" : (e.rate ?? "חסר")}</td>
+                <td className="nowrap">{shekels === null ? "" : money(shekels)}</td>
+                <td>{e.paid_by === "me" ? "אני" : "המוסד"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Receipts({ store, expenses, files }: { store: Store; expenses: Expense[]; files: StoredFile[] }) {
+  const receipts = expenses.map((e, i) => ({ number: i + 1, expense: e, file: files.find((f) => f.id === e.receipt_id) }));
+  return (
+    <section>
+      <h2>קבלות</h2>
+      {receipts.map(({ number, expense, file }) => (
+        <figure key={expense.id} className="receipt">
+          <figcaption>{number}. {expense.description || EXPENSE_CATEGORIES[expense.category]}, {money(expense.amount, expense.currency)}
+            {!file ? ": אין קבלה" : !isPhoto(file) && <>: קובץ נפרד, <bdi>{file.name}</bdi></>}</figcaption>
+          {file && isPhoto(file) && <Media store={store} file={file} alt={`קבלה ${number}`} />}
+        </figure>
+      ))}
+    </section>
+  );
+}
+
 export function ExpenseReport({ store, conference, data }: Props) {
   const { expenses, files } = data;
   const sum = totals(expenses);
-  const receipts = expenses.map((e, i) => ({ number: i + 1, expense: e, file: files.find((f) => f.id === e.receipt_id) }));
 
   function download() {
     const url = URL.createObjectURL(new Blob([toCsv(expenses)], { type: "text/csv;charset=utf-8" }));
@@ -49,26 +90,7 @@ export function ExpenseReport({ store, conference, data }: Props) {
     <Report title="דו״ח הוצאות נסיעה" conference={conference} back="expenses"
       actions={<button onClick={download}>הורדה לאקסל</button>}>
       {sum.missingRate > 0 && <p className="late">הוצאות בלי שער, שאינן כלולות בסכומים: {sum.missingRate}</p>}
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>מס׳</th><th>תאריך</th><th>פירוט</th><th>סכום</th><th>שער</th><th>בש״ח</th><th>שילם</th></tr></thead>
-          <tbody>
-            {expenses.map((e, i) => {
-              const shekels = inShekels(e);
-              return (
-                <tr key={e.id}>
-                  <td>{i + 1}</td><td className="nowrap">{formatShort(e.date)}</td>
-                  <td>{EXPENSE_CATEGORIES[e.category]}{e.description && `: ${e.description}`}</td>
-                  <td className="nowrap">{money(e.amount, e.currency)}</td>
-                  <td>{e.currency === "ILS" ? "" : (e.rate ?? "חסר")}</td>
-                  <td className="nowrap">{shekels === null ? "" : money(shekels)}</td>
-                  <td>{e.paid_by === "me" ? "אני" : "המוסד"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <ExpenseTable expenses={expenses} />
       <section>
         <h2>סיכום</h2>
         <table className="summary"><tbody>
@@ -78,16 +100,7 @@ export function ExpenseReport({ store, conference, data }: Props) {
           <tr className="total"><td>להחזר לנוסע/ת</td><td>{money(sum.mine)}</td></tr>
         </tbody></table>
       </section>
-      <section>
-        <h2>קבלות</h2>
-        {receipts.map(({ number, expense, file }) => (
-          <figure key={expense.id} className="receipt">
-            <figcaption>{number}. {expense.description || EXPENSE_CATEGORIES[expense.category]}, {money(expense.amount, expense.currency)}
-              {!file ? ": אין קבלה" : !isPhoto(file) && <>: קובץ נפרד, <bdi>{file.name}</bdi></>}</figcaption>
-            {file && isPhoto(file) && <Media store={store} file={file} alt={`קבלה ${number}`} />}
-          </figure>
-        ))}
-      </section>
+      <Receipts store={store} expenses={expenses} files={files} />
     </Report>
   );
 }

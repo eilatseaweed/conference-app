@@ -4,6 +4,8 @@ import { eventsOn, safeUrl, tripDays } from "../src/lib/schedule";
 import { checklistFor, ISAP_2027 } from "../src/lib/templates";
 import { byTopic, contacts } from "../src/lib/captures";
 import { inShekels, toCsv, totals } from "../src/lib/expenses";
+import { draftExpenseForm, formTotals } from "../src/lib/expenseForm";
+import { dayRate, draftRequest, lodgingCap, parseInstitution, requestTotal, type Rates } from "../src/lib/request";
 import type { Capture, ConfEvent, Conference, Expense } from "../src/lib/types";
 
 const conference: Conference = { id: "c", ...ISAP_2027.conference };
@@ -106,5 +108,61 @@ describe("captures", () => {
   it("lists each contact once", () => {
     const people = contacts([capture({ people: "A", email: "a@x.org" }), capture({ email: "A@x.org", affiliation: "Lab" }), capture({})]);
     expect(people).toEqual([{ people: "A", affiliation: "Lab", email: "a@x.org", link: "" }]);
+  });
+});
+
+// Made-up rates: the institute's real ones are private and never belong in this repository.
+const rates: Rates = {
+  year: 2030, perDiem: 100, perDiemNoLodging: 160, lodgingFirst: 300, lodgingLater: 200, lodgingLong: 150,
+  car: 50, upliftPercent: 25, upliftCountries: ["אוסטרליה", "הונג-קונג", "בריטניה"],
+};
+
+describe("travel request", () => {
+  it("suggests an allowance by country, and none inside Israel", () => {
+    expect(dayRate({ country: "אוסטרליה", lodging: "receipts" }, rates)).toBe(125);
+    expect(dayRate({ country: "אוסטרליה", lodging: "none" }, rates)).toBe(200);
+    expect(dayRate({ country: "פורטוגל", lodging: "receipts" }, rates)).toBe(100);
+    expect(dayRate({ country: "הונג קונג", lodging: "receipts" }, rates)).toBe(125);
+    expect(dayRate({ country: "אנגליה ", lodging: "receipts" }, rates)).toBe(125);
+    expect(dayRate({ country: "ישראל", lodging: "receipts" }, rates)).toBeNull();
+    expect(dayRate({ country: "", lodging: "receipts" }, rates)).toBeNull();
+  });
+  it("limits lodging by the number of nights", () => {
+    expect(lodgingCap("פורטוגל", 5, rates)).toBe(1500);
+    expect(lodgingCap("פורטוגל", 9, rates)).toBe(2500);
+    expect(lodgingCap("אוסטרליה", 100, rates)).toBe(18750);
+  });
+  it("starts from the trip's flights and adds everything up", () => {
+    const trip = [event({ kind: "travel", date: "2027-11-19" }), event({ kind: "travel", date: "2027-11-28" }), event({ kind: "deadline", date: "2027-11-01" })];
+    const r = draftRequest(conference, trip, rates, "א");
+    expect(r.legs[0]).toMatchObject({ from: "2027-11-19", to: "2027-11-28" });
+    expect(r.stays[0]).toMatchObject({ days: "10", nights: "9", dayRate: "125" });
+    r.flights[0]!.amount = "1500.10"; r.stays[0]!.nightRate = "100"; r.other = "0.20";
+    expect(requestTotal(r)).toBe(3650.3);
+    r.stays[0]!.lodging = "none";
+    expect(requestTotal(r)).toBe(2750.3);
+  });
+  it("refuses a file that is not an institution file", () => {
+    expect(() => parseInstitution("{}")).toThrow();
+    expect(() => parseInstitution("no")).toThrow();
+  });
+});
+
+describe("institute expense form", () => {
+  const form = { ...draftExpenseForm(conference, [], rates, "א"), days: "4", dayRate: "125", usdRate: "3", advance: "200" };
+  it("pays the allowance instead of meals, and leaves the institute's payments out of the balance", () => {
+    const t = formTotals(form, [
+      expense({ amount: 3000, category: "flight", paid_by: "institute" }),
+      expense({ amount: 50, category: "food" }),
+      expense({ amount: 100, category: "lodging", currency: "AUD", rate: 2 }),
+      expense({ amount: 50, category: "lodging", currency: "AUD", rate: 2.3 }),
+      expense({ amount: 10, category: "visa", currency: "EUR" }),
+    ]);
+    expect(t.lines.lodging).toEqual([{ currency: "AUD", amount: 150, rate: 2.1, shekels: 315, items: [3, 4] }]);
+    expect(t).toMatchObject({ allowance: 1500, total: 4815, advance: 600, balance: 1215, mealsLeftOut: 1, missingRate: 1, needsUsdRate: false });
+  });
+  it("claims meals by receipt when there is no allowance", () => {
+    const t = formTotals({ ...form, days: "", advance: "", usdRate: "" }, [expense({ amount: 50, category: "food" })]);
+    expect(t).toMatchObject({ total: 50, balance: 50, mealsLeftOut: 0, needsUsdRate: false });
   });
 });
