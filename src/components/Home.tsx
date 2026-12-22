@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { addMonths, daysBetween, formatMonth, formatRange, formatShort, monthGrid, relativeDay, today } from "../lib/dates";
+import { hebrewDay } from "../lib/hebrewDays";
 import { eventsOn } from "../lib/schedule";
 import type { Store, User } from "../lib/store";
 import { ISAP_2027 } from "../lib/templates";
@@ -7,9 +8,9 @@ import type { Conference } from "../lib/types";
 import type { Data, Run } from "../useData";
 import { ConferenceForm, createConference } from "./ConferenceForm";
 
-type Props = { store: Store; user: User; data: Data; run: Run };
+type Props = { store: Store; user: User; onUser: (user: User) => void; data: Data; run: Run };
 
-export function Home({ store, user, data, run }: Props) {
+export function Home({ store, user, onUser, data, run }: Props) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const now = today();
@@ -35,6 +36,11 @@ export function Home({ store, user, data, run }: Props) {
     setBusy(false);
   }
 
+  async function toggleHebrewDays() {
+    const hideHebrewDays = !user.hideHebrewDays;
+    if (await run(() => store.setHideHebrewDays(hideHebrewDays))) onUser({ ...user, hideHebrewDays });
+  }
+
   return (
     <main className="page">
       <header className="top">
@@ -50,6 +56,8 @@ export function Home({ store, user, data, run }: Props) {
         {!hasIsap && now <= ISAP_2027.conference.end_date && (
           <button disabled={busy} onClick={() => void addIsap()}>הוספת ISAP 2027</button>
         )}
+        <a className="button" href="#/card">הכרטיס שלי</a>
+        {data.forms.length > 0 && <a className="button" href="#/reports">הדו״חות שלי</a>}
       </div>
 
       {next.length > 0 && (
@@ -68,7 +76,7 @@ export function Home({ store, user, data, run }: Props) {
         </section>
       )}
 
-      <MonthCalendar data={data} start={upcoming[0]?.start_date ?? now} />
+      <MonthCalendar data={data} start={upcoming[0]?.start_date ?? now} hebrewDays={!user.hideHebrewDays} onToggle={() => void toggleHebrewDays()} />
 
       {past.length > 0 && (
         <section>
@@ -80,7 +88,7 @@ export function Home({ store, user, data, run }: Props) {
           </ul>
         </section>
       )}
-      {adding && <ConferenceForm store={store} run={run} onClose={() => setAdding(false)} />}
+      {adding && <ConferenceForm store={store} user={user} run={run} onClose={() => setAdding(false)} />}
     </main>
   );
 }
@@ -102,7 +110,7 @@ function ConferenceCard({ conference: c, data }: { conference: Conference; data:
   );
 }
 
-function MonthCalendar({ data, start }: { data: Data; start: string }) {
+function MonthCalendar({ data, start, hebrewDays, onToggle }: { data: Data; start: string; hebrewDays: boolean; onToggle: () => void }) {
   const [month, setMonth] = useState(start);
   const now = today();
   return (
@@ -119,15 +127,17 @@ function MonthCalendar({ data, start }: { data: Data; start: string }) {
           const events = eventsOn(day, data.events);
           const target = conference?.id ?? events[0]?.conference_id;
           const kinds = [...new Set(events.map((e) => (e.kind === "deadline" ? "deadline" : e.kind === "travel" ? "travel" : "happening")))];
-          const className = ["day", conference && "in-conf", day === now && "today", day.slice(0, 7) !== month.slice(0, 7) && "outside"].filter(Boolean).join(" ");
-          const label = [formatShort(day), conference?.name, ...events.map((e) => e.title)].filter(Boolean).join(", ");
-          const content = <>{Number(day.slice(8))}<span className="dots">{kinds.map((k) => <i key={k} className={k} />)}</span></>;
+          const special = hebrewDays ? hebrewDay(day) : null;
+          const className = ["day", special?.kind, conference && "in-conf", day === now && "today", day.slice(0, 7) !== month.slice(0, 7) && "outside"].filter(Boolean).join(" ");
+          const label = [formatShort(day), special?.name, conference?.name, ...events.map((e) => e.title)].filter(Boolean).join(", ");
+          const content = <>{Number(day.slice(8))}{special?.short && <small>{special.short}</small>}<span className="dots">{kinds.map((k) => <i key={k} className={k} />)}</span></>;
           return target
             ? <a key={day} className={className} aria-label={label} href={`#/${target}/schedule`}>{content}</a>
-            : <span key={day} className={className}>{content}</span>;
+            : <span key={day} className={className} title={special?.name}>{content}</span>;
         })}
       </div>
-      <p className="legend"><i className="conf" /> כנס <i className="deadline" /> מועד אחרון <i className="travel" /> נסיעה <i className="happening" /> אירוע</p>
+      <p className="legend"><i className="conf" /> כנס <i className="deadline" /> מועד אחרון <i className="travel" /> נסיעה <i className="happening" /> אירוע{hebrewDays && <><i className="holy" /> שבת וחג <i className="eve" /> ערב שבת וחג</>}</p>
+      <label className="check"><input type="checkbox" checked={hebrewDays} onChange={onToggle} />סימון שבתות וחגים</label>
     </section>
   );
 }

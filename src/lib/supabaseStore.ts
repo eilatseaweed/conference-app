@@ -4,6 +4,8 @@ import type { Table, Tables } from "./types";
 
 const BUCKET = "conference-files";
 const MISSING_TABLE = "PGRST205";
+/** Kept with the account itself, so it follows the user between devices and is there without a network. */
+const HIDE_HEBREW_DAYS = "conf_hide_hebrew_days";
 const LAST_USER = "conf:last-user";
 // Prefixed so the app can share a Supabase project with another app.
 const remote = (table: Table) => `conf_${table}`;
@@ -34,10 +36,10 @@ export function supabaseStore(url: string, key: string): Store {
   // Other apps may be served from the same address and use the same project. A key of our own
   // keeps signing in or out here from touching their session, and theirs from opening this app.
   const client = createClient(url, key, { auth: { storageKey: "conf-auth" } });
-  const toUser = (u: { id: string; email?: string } | undefined | null): User | null =>
-    u ? { id: u.id, email: u.email ?? "" } : null;
+  const toUser = (u: { id: string; email?: string; user_metadata?: Record<string, unknown> } | undefined | null): User | null =>
+    u ? { id: u.id, email: u.email ?? "", hideHebrewDays: u.user_metadata?.[HIDE_HEBREW_DAYS] === true } : null;
   const fail = (error: { message: string; code?: string } | null) => {
-    if (error?.code === MISSING_TABLE || error?.code === "PGRST204")
+    if (error?.code === MISSING_TABLE || error?.code === "PGRST204" || error?.message.includes("conf_forms_kind_check"))
       throw new Error("מסד הנתונים עוד לא עודכן. צריך להריץ את קובץ העדכון ב־Supabase.");
     if (error) throw new Error(error.message);
   };
@@ -71,6 +73,11 @@ export function supabaseStore(url: string, key: string): Store {
     async signOut() {
       await client.auth.signOut({ scope: "local" });
       forgetLocalCopy();
+    },
+    async setHideHebrewDays(hide) {
+      const { data, error } = await client.auth.updateUser({ data: { [HIDE_HEBREW_DAYS]: hide } });
+      fail(error);
+      writeJson(LAST_USER, toUser(data.user));
     },
     async list<T extends Table>(table: T) {
       const userId = readJson<User>(LAST_USER)?.id ?? "";

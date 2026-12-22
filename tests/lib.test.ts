@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import { addMonths, dateRange, formatRange, monthGrid, relativeDay } from "../src/lib/dates";
 import { eventsOn, safeUrl, tripDays } from "../src/lib/schedule";
 import { checklistFor, ISAP_2027 } from "../src/lib/templates";
-import { byTopic, contacts } from "../src/lib/captures";
-import { inShekels, toCsv, totals } from "../src/lib/expenses";
+import { byTopic, emptyCapture, contacts } from "../src/lib/captures";
+import { inShekels, payer, toCsv, totals } from "../src/lib/expenses";
+import { copyName, DOCUMENTS, documentsOf } from "../src/lib/documents";
+import { conferenceNotices, hebrewDay, travelNotice } from "../src/lib/hebrewDays";
+import { diaryDays, emptyDiary, gather } from "../src/lib/diary";
+import { emptyCard, vCard } from "../src/lib/card";
+import { paginate, pdfOfImages } from "../src/lib/pdfFile";
 import { dragBox, FULL } from "../src/lib/crop";
-import { draftExpenseForm, formTotals, scopeOf } from "../src/lib/expenseForm";
+import { draftExpenseForm, formTotals, requisitionsOf, scopeOf } from "../src/lib/expenseForm";
 import { dayRate, draftRequest, lodgingCap, parseInstitution, requestTotal, type Rates } from "../src/lib/request";
-import type { Capture, ConfEvent, Conference, Expense } from "../src/lib/types";
+import { addCaptures, draftTripReport, isWritten } from "../src/lib/tripReport";
+import type { Capture, ConfEvent, Conference, Expense, SavedForm, StoredFile } from "../src/lib/types";
 
 const conference: Conference = { id: "c", ...ISAP_2027.conference };
 const event = (over: Partial<ConfEvent>): ConfEvent => ({
@@ -149,6 +155,18 @@ describe("travel request", () => {
   });
 });
 
+describe("payer", () => {
+  it("names the submitter and others, and pays back only the submitter", () => {
+    expect(payer(expense({}), "ישראלה")).toBe("ישראלה");
+    expect(payer(expense({}), " ")).toBe("מגיש/ת הדו״ח");
+    expect(payer(expense({ paid_by: "institute" }), "ישראלה")).toBe("כרטיס אשראי חיא״ל");
+    expect(payer(expense({ paid_by: "other", payer_name: "דנה" }), "ישראלה")).toBe("דנה");
+    const rows = [expense({ amount: 100, category: "lodging" }), expense({ amount: 70, category: "lodging", paid_by: "other", payer_name: "דנה" })];
+    expect(totals(rows)).toMatchObject({ all: 170, mine: 100, other: 70 });
+    expect(formTotals({ ...draftExpenseForm(conference, [], rates, ""), days: "" }, rows)).toMatchObject({ total: 170, balance: 100 });
+  });
+});
+
 describe("institute expense form", () => {
   const form = { ...draftExpenseForm(conference, [], rates, "א"), days: "4", dayRate: "125", usdRate: "3", advance: "200" };
   it("pays the allowance instead of meals, and leaves the institute's payments out of the balance", () => {
@@ -171,6 +189,13 @@ describe("institute expense form", () => {
     expect(formTotals({ ...form, usdRate: "", advanceIls: "100" }, rows, "israel"))
       .toMatchObject({ total: 350, allowance: 0, advance: 100, balance: 250, mealsLeftOut: 0, needsUsdRate: false });
   });
+  it("adds up several requisitions and skips empty ones", () => {
+    const first = { ...form, requisition: "100", requisitionTotal: "2000", requisitionNote: "נסיעה" };
+    expect(requisitionsOf(first)).toEqual({ list: [{ number: "100", note: "", total: "2000" }], total: 2000 });
+    const both = requisitionsOf({ ...first, moreRequisitions: [{ number: "200", note: "רכב", total: "500.5" }, { number: "", note: "", total: "" }] });
+    expect(both.total).toBe(2500.5);
+    expect(both.list.map((r) => r.note)).toEqual(["נסיעה", "רכב"]);
+  });
   it("starts from the country, also for forms saved before the choice existed", () => {
     expect(draftExpenseForm({ ...conference, country: "ישראל" }, [], rates, "א").scope).toBe("israel");
     expect(scopeOf({ ...form, scope: undefined }, "אוסטרליה")).toBe("abroad");
@@ -185,5 +210,111 @@ describe("crop box", () => {
     expect(dragBox(FULL, "se", 0.4, 0.4)).toEqual(FULL);
     expect(dragBox({ x: 0.25, y: 0.25, w: 0.5, h: 0.5 }, "move", 9, -9)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 });
     expect(dragBox(FULL, "se", -5, -5).w).toBeCloseTo(0.08);
+  });
+});
+
+describe("trip report", () => {
+  it("starts from the schedule and leaves social events and deadlines out", () => {
+    const report = draftTripReport(conference, [
+      event({ date: "2027-11-22", title: "Opening" }), event({ date: "2027-11-22", title: "Dinner", kind: "social" }),
+      event({ date: "2027-11-23", title: "Ulva", kind: "my_talk" }), event({ date: "2027-03-01", title: "Abstract", kind: "deadline" }),
+    ]);
+    expect(report.dates.split("\n")).toEqual(["21/11/2027 עד 26/11/2027: השתתפות בכנס ISAP 2027", "22/11/2027: Opening", "23/11/2027: הצגה שלי: Ulva"]);
+  });
+  it("adds captures after what was already written", () => {
+    const capture = { id: "1", title: "Kelp", topic: "גידול", people: "Dana", affiliation: "X", email: "d@x.org", notes: "חשוב", link: "" } as Capture;
+    const report = addCaptures({ dates: "", activity: "פתיחה", contacts: "", conclusions: "", fileId: null }, [capture]);
+    expect(report.activity).toBe("פתיחה\n\nגידול:\n• Kelp, Dana. חשוב");
+    expect(report.contacts).toBe("• Dana, X, d@x.org");
+    expect(isWritten(report)).toBe(true);
+    expect(isWritten({ ...report, activity: " ", contacts: "" })).toBe(false);
+  });
+});
+
+describe("saved copy", () => {
+  it("never cuts a block, keeps headings with their text, and starts attachments on a new page", () => {
+    const pages = paginate([
+      { top: 0, bottom: 60 }, { top: 60, bottom: 70, leads: true }, { top: 70, bottom: 120 },
+      { top: 125, bottom: 130, starts: true }, { top: 130, bottom: 360 },
+    ], 100);
+    expect(pages).toEqual([[0, 60], [60, 120], [125, 130], [130, 230], [230, 330], [330, 360]]);
+    expect(paginate([], 100)).toEqual([]);
+    const headings = Array.from({ length: 6 }, (_, i) => ({ top: i * 40, bottom: i * 40 + 40, leads: true }));
+    expect(paginate(headings, 100)).toEqual([[0, 80], [80, 160], [160, 240]]);
+  });
+  it("writes a cross-reference table that points at the objects", async () => {
+    const text = await pdfOfImages([{ jpeg: new Uint8Array([65]), width: 1, height: 1 }]).text();
+    const offsets = [...text.matchAll(/^(\d{10}) 00000 n/gm)].map((m) => Number(m[1]));
+    offsets.forEach((offset, i) => expect(text.slice(offset).startsWith(`${i + 1} 0 obj`)).toBe(true));
+    expect(offsets).toHaveLength(5);
+  });
+});
+
+describe("all documents", () => {
+  it("lists each conference's own documents and saved copies, latest first", () => {
+    const old = { ...conference, id: "old", start_date: "2025-01-01" };
+    const form = (conference_id: string, kind: string, data: object) => ({ id: conference_id + kind, conference_id, kind, data }) as SavedForm;
+    const file = (name: string, category = "travel") => ({ id: name, conference_id: "old", name, category }) as StoredFile;
+    const copy = copyName(DOCUMENTS.request, "X", "2025-01-01");
+    const list = documentsOf([old, conference, { ...conference, id: "none" }],
+      [form("c", "expenses", { tripReport: { dates: "x", activity: "", contacts: "", conclusions: "", fileId: null } }), form("old", "request", {})],
+      [file(copy), file("passport.pdf"), file(copy, "receipt")]);
+    expect(list.map((e) => [e.conference.id, e.links.map((l) => l.tab), e.copies.length])).toEqual([
+      ["c", ["trip-document", "expense-document"], 0], ["old", ["request-form"], 1],
+    ]);
+  });
+});
+
+describe("contact card", () => {
+  it("holds only what was filled in, and escapes separators", () => {
+    const text = vCard({ ...emptyCard("Dana Lee Example"), organization: "Algae; Lab, X", phone: "+972 (0)50-123", website: "example.org" });
+    expect(text.split("\r\n")).toEqual([
+      "BEGIN:VCARD", "VERSION:3.0", "N:Example;Dana Lee;;;", "FN:Dana Lee Example", "ORG:Algae\\; Lab\\, X", "TEL;TYPE=CELL:+972050123", "URL:https://example.org", "END:VCARD",
+    ]);
+  });
+});
+
+describe("Shabbat and holidays", () => {
+  const name = (day: string) => hebrewDay(day)?.name ?? null;
+  it("matches the published 2027 dates, as kept in Israel", () => {
+    expect(["2027-04-21", "2027-04-22", "2027-04-23", "2027-04-28", "2027-04-29", "2027-06-11", "2027-10-01", "2027-10-02", "2027-10-03", "2027-10-11", "2027-10-16", "2027-10-23", "2027-10-24"].map(name)).toEqual([
+      "ערב פסח", "פסח", "ערב שבת, חול המועד פסח", "שביעי של פסח", null, "שבועות", "ערב שבת וראש השנה", "שבת, ראש השנה", "ראש השנה", "יום כיפור", "שבת, סוכות", "שבת, שמחת תורה", null,
+    ]);
+  });
+  it("points at the Shabbat around a conference that runs Sunday to Friday", () => {
+    const notices = conferenceNotices("2027-11-21", "2027-11-26");
+    expect(notices).toHaveLength(2);
+    expect(notices[0]).toContain("מתחיל מיד אחרי שבת");
+    expect(notices[0]).toContain("19 בנוב׳");
+    expect(notices[1]).toContain("ממש לפני שבת");
+    expect(notices[1]).toContain("27 בנוב׳");
+    expect(conferenceNotices("2027-07-05", "2027-07-08")).toEqual([]);
+    expect(conferenceNotices("2027-10-10", "2027-10-13")[0]).toContain("יום כיפור");
+  });
+  it("warns about journeys on Shabbat and late on its eve", () => {
+    const flight = (date: string, end_date: string | null, end_time: string | null) => travelNotice({ date, start_time: null, end_date, end_time });
+    expect(flight("2027-11-26", "2027-11-27", "06:00")).toContain("נופלת על שבת");
+    expect(flight("2027-11-19", null, "17:00")).toContain("לפני כניסת השבת");
+    expect(flight("2027-11-19", null, "09:00")).toBeNull();
+    expect(flight("2027-11-18", null, null)).toBeNull();
+  });
+});
+
+describe("conference diary", () => {
+  const conference = { id: "c", name: "C", start_date: "2027-11-21", end_date: "2027-11-26", city: "", country: "", venue: "", website: "", notes: "" };
+  const talk = (id: string, more = {}) => ({ ...emptyCapture(conference), id, title: id, date: "2027-11-22", ...more });
+  it("lists the days so far, with talks in schedule order", () => {
+    const event = { id: "e", conference_id: "c", kind: "session" as const, title: "", date: "2027-11-22", start_time: "09:00:00", end_date: null, end_time: null, location: "", notes: "", important: false };
+    const days = diaryDays(conference, [talk("walk-in"), talk("planned", { event_id: "e" })], [event], emptyDiary(), "2027-11-23");
+    expect(days.map((d) => d.day)).toEqual(["2027-11-21", "2027-11-22", "2027-11-23"]);
+    expect(days[1]!.items.map((c) => c.id)).toEqual(["planned", "walk-in"]);
+    expect(diaryDays(conference, [], [], emptyDiary(), "2027-01-01")).toEqual([]);
+  });
+  it("gathers starred work and ideas once, and keeps what was written", () => {
+    const captures = [talk("A", { important: true, people: "Dana" }), talk("B", { ideas: "try it" })];
+    const once = gather({ ...emptyDiary(), studies: "mine" }, captures);
+    expect(once.studies).toBe("mine\n• A, Dana");
+    expect(once.next).toBe("• try it (B)");
+    expect(gather(once, captures)).toEqual(once);
   });
 });

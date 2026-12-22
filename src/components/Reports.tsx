@@ -1,23 +1,23 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { byTopic, contacts } from "../lib/captures";
-import { formatDate, formatRange, formatShort } from "../lib/dates";
-import { inShekels, money, toCsv, totals } from "../lib/expenses";
-import { safeUrl } from "../lib/schedule";
+import { formatRange, formatShort } from "../lib/dates";
+import { inShekels, money, payer, toCsv, totals } from "../lib/expenses";
 import type { Store } from "../lib/store";
-import { CAPTURE_KINDS, EXPENSE_CATEGORIES, PAID_BY, type Conference, type Expense, type StoredFile } from "../lib/types";
+import { EXPENSE_CATEGORIES, PAID_BY, type Conference, type Expense, type StoredFile } from "../lib/types";
 import type { Data } from "../useData";
 import { isPdf, isPhoto, Media, PdfMedia } from "./Media";
 
 type Props = { store: Store; conference: Conference; data: Data };
 export const NAME_KEY = "conf:report-name";
 
-function Report({ title, conference: c, back, actions, waiting = 0, children }: { title: string; conference: Conference; back: string; actions?: ReactNode; waiting?: number; children: ReactNode }) {
-  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
+export const savedName = () => localStorage.getItem(NAME_KEY) ?? "";
+
+/** The name shows in the header, and next to the expenses the traveller paid. */
+export function Report({ title, conference: c, back, actions, waiting = 0, name, onName, children }: { title: string; conference: Conference; back: string; actions?: ReactNode; waiting?: number; name: string; onName: (name: string) => void; children: ReactNode }) {
   return (
     <main className="page report">
       <div className="no-print report-tools">
         <a href={`#/${c.id}/${back}`}>חזרה</a>
-        <label>שם בכותרת הדו״ח<input value={name} onChange={(e) => { setName(e.target.value); localStorage.setItem(NAME_KEY, e.target.value); }} /></label>
+        <label>שם בכותרת הדו״ח<input value={name} onChange={(e) => { onName(e.target.value); localStorage.setItem(NAME_KEY, e.target.value); }} /></label>
         <div className="actions"><PrintButton waiting={waiting} />{actions}</div>
       </div>
       <header>
@@ -35,22 +35,22 @@ function Report({ title, conference: c, back, actions, waiting = 0, children }: 
 export function PrintButton({ waiting }: { waiting: number }) {
   return (
     <button className="primary" disabled={waiting > 0} onClick={() => print()}>
-      {waiting > 0 ? `הקבלות נטענות, נשארו ${waiting}` : "שמירה כ־PDF או הדפסה"}
+      {waiting > 0 ? `הקבצים נטענים, נשארו ${waiting}` : "שמירה כ־PDF או הדפסה"}
     </button>
   );
 }
 
 const shown = (f: StoredFile) => isPhoto(f) || isPdf(f);
 /** How many receipts are still loading, and the callback that counts them. */
-export function useReceipts(expenses: Expense[], files: StoredFile[]) {
+export function useReceipts(expenses: Expense[], files: StoredFile[], report?: StoredFile) {
   const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
   const onSettled = useCallback((id: string) => setSettled((before) => (before.has(id) ? before : new Set(before).add(id))), []);
-  const waiting = files.filter((f) => shown(f) && !settled.has(f.id) && expenses.some((e) => e.receipt_id === f.id)).length;
+  const waiting = files.filter((f) => shown(f) && !settled.has(f.id) && (f === report || expenses.some((e) => e.receipt_id === f.id))).length;
   return { waiting, onSettled };
 }
 
 /** Numbered in list order; the receipts below use the same numbers. */
-export function ExpenseTable({ expenses }: { expenses: Expense[] }) {
+export function ExpenseTable({ expenses, reporter }: { expenses: Expense[]; reporter: string }) {
   const foreign = expenses.some((e) => e.currency !== "ILS");
   return (
     <div className="table-wrap">
@@ -66,7 +66,7 @@ export function ExpenseTable({ expenses }: { expenses: Expense[] }) {
                 <td className="nowrap">{money(e.amount, e.currency)}</td>
                 {foreign && <td>{e.currency === "ILS" ? "" : (e.rate ?? "חסר")}</td>}
                 {foreign && <td className="nowrap">{shekels === null ? "" : money(shekels)}</td>}
-                <td>{e.paid_by === "me" ? "אני" : "המוסד"}</td>
+                <td><bdi>{payer(e, reporter)}</bdi></td>
               </tr>
             );
           })}
@@ -96,10 +96,11 @@ export function Receipts({ store, expenses, files, onSettled }: { store: Store; 
 export function ExpenseReport({ store, conference, data }: Props) {
   const { expenses, files } = data;
   const sum = totals(expenses);
+  const [name, setName] = useState(savedName);
   const { waiting, onSettled } = useReceipts(expenses, files);
 
   function download() {
-    const url = URL.createObjectURL(new Blob([toCsv(expenses)], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([toCsv(expenses, name)], { type: "text/csv;charset=utf-8" }));
     const link = Object.assign(document.createElement("a"), { href: url, download: `expenses-${conference.start_date}.csv` });
     document.body.append(link);
     link.click();
@@ -108,58 +109,21 @@ export function ExpenseReport({ store, conference, data }: Props) {
   }
 
   return (
-    <Report title="דו״ח הוצאות נסיעה" conference={conference} back="expenses" waiting={waiting}
+    <Report title="דו״ח הוצאות נסיעה" conference={conference} back="expenses" waiting={waiting} name={name} onName={setName}
       actions={<button onClick={download}>הורדה לאקסל</button>}>
       {sum.missingRate > 0 && <p className="late">הוצאות בלי שער, שאינן כלולות בסכומים: {sum.missingRate}</p>}
-      <ExpenseTable expenses={expenses} />
+      <ExpenseTable expenses={expenses} reporter={name} />
       <section>
         <h2>סיכום</h2>
         <table className="summary"><tbody>
           {sum.categories.map((c) => <tr key={c.category}><td>{EXPENSE_CATEGORIES[c.category]}</td><td>{money(c.total)}</td></tr>)}
           <tr className="total"><td>סך הכול</td><td>{money(sum.all)}</td></tr>
           {sum.institute > 0 && <tr><td>{PAID_BY.institute}</td><td>{money(sum.institute)}</td></tr>}
-          <tr className="total"><td>להחזר לנוסע/ת</td><td>{money(sum.mine)}</td></tr>
+          {sum.other > 0 && <tr><td>שולם על ידי אחרים</td><td>{money(sum.other)}</td></tr>}
+          <tr className="total"><td>להחזר ל{name.trim() ? <bdi>{name.trim()}</bdi> : "נוסע/ת"}</td><td>{money(sum.mine)}</td></tr>
         </tbody></table>
       </section>
       <Receipts store={store} expenses={expenses} files={files} onSettled={onSettled} />
-    </Report>
-  );
-}
-
-export function SummaryReport({ store, conference, data }: Props) {
-  const { captures, files } = data;
-  const people = contacts(captures);
-  return (
-    <Report title="דו״ח מסכם" conference={conference} back="captures">
-      {!captures.length && <p className="empty">עוד אין תיעוד לסכם.</p>}
-      {byTopic(captures).map(({ topic, items }) => (
-        <section key={topic}>
-          <h2>{topic}</h2>
-          {items.map((c) => {
-            const link = safeUrl(c.link);
-            const own = files.filter((f) => f.capture_id === c.id);
-            return (
-              <article key={c.id}>
-                <h3>{c.important && "★ "}<bdi>{c.title}</bdi></h3>
-                <p className="hint">{[CAPTURE_KINDS[c.kind], formatDate(c.date), c.people, c.affiliation].filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}<bdi>{part}</bdi></span>)}</p>
-                {c.notes && <p className="pre" dir="auto">{c.notes}</p>}
-                {link && <p><a href={link} target="_blank" rel="noreferrer"><bdi>{c.link}</bdi></a></p>}
-                <div className="photos">{own.filter(isPhoto).map((f) => <Media key={f.id} store={store} file={f} alt={c.title} />)}</div>
-                {own.some((f) => !isPhoto(f)) && <p className="hint">יש הקלטה שמורה באפליקציה.</p>}
-              </article>
-            );
-          })}
-        </section>
-      ))}
-      {people.length > 0 && (
-        <section>
-          <h2>אנשי קשר</h2>
-          <div className="table-wrap"><table>
-            <thead><tr><th>שם</th><th>שיוך</th><th>מייל</th></tr></thead>
-            <tbody>{people.map((p) => <tr key={p.email + p.people}><td><bdi>{p.people}</bdi></td><td><bdi>{p.affiliation}</bdi></td><td>{p.email && <a href={`mailto:${encodeURIComponent(p.email).replace("%40", "@")}`}><bdi>{p.email}</bdi></a>}</td></tr>)}</tbody>
-          </table></div>
-        </section>
-      )}
     </Report>
   );
 }

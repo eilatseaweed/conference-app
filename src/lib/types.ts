@@ -1,3 +1,5 @@
+import type { Card } from "./card";
+import type { Diary } from "./diary";
 import type { ExpenseForm } from "./expenseForm";
 import type { Institution, TravelRequest } from "./request";
 
@@ -64,7 +66,9 @@ export type Expense = {
   currency: string;
   /** Shekels for one unit of the currency; null until known. */
   rate: number | null;
-  paid_by: "me" | "institute";
+  paid_by: "me" | "institute" | "other";
+  /** Who paid, when it is "other". Missing until database update 4 has run. */
+  payer_name?: string;
   receipt_id: string | null;
 };
 
@@ -82,6 +86,9 @@ export type Capture = {
   link: string;
   notes: string;
   important: boolean;
+  /** Both are missing until database update 5 has run, and are sent only when set. */
+  ideas?: string;
+  event_id?: string | null;
 };
 
 export type PlaceKind = "venue" | "lodging" | "transport" | "food" | "sight" | "info";
@@ -95,15 +102,16 @@ export type Place = {
   notes: string;
 };
 
-export type Forms = { request: TravelRequest; expenses: ExpenseForm };
+export type Forms = { request: TravelRequest; expenses: ExpenseForm; diary: Diary };
 export type FormKind = keyof Forms;
-export type SavedForm = { id: string; conference_id: string; kind: FormKind; data: Forms[FormKind] };
+export type SavedForm = { [K in FormKind]: { id: string; conference_id: string; kind: K; data: Forms[K] } }[FormKind];
 
 export type Tables = {
   conferences: Conference; events: ConfEvent; tasks: Task; files: StoredFile;
   expenses: Expense; captures: Capture; places: Place;
   institutions: { id: string; data: Institution };
   forms: SavedForm;
+  cards: { id: string; data: Card };
 };
 export type Table = keyof Tables;
 export type Draft<T> = Omit<T, "id">;
@@ -146,7 +154,7 @@ export const EXPENSE_CATEGORIES: Record<ExpenseCategory, string> = {
   communication: "תקשורת",
   other: "אחר",
 };
-export const PAID_BY: Record<Expense["paid_by"], string> = { me: "אני שילמתי", institute: "המוסד שילם" };
+export const PAID_BY: Record<Expense["paid_by"], string> = { me: "מגיש/ת הדו״ח", institute: "כרטיס אשראי חיא״ל", other: "אחר" };
 export const CAPTURE_KINDS: Record<CaptureKind, string> = { talk: "הרצאה", poster: "פוסטר", conversation: "שיחה" };
 export const PLACE_KINDS: Record<PlaceKind, string> = {
   venue: "מקום הכנס",

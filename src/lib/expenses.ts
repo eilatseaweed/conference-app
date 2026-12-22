@@ -17,11 +17,16 @@ export function totals(expenses: Expense[]) {
     all: sum(expenses),
     mine: sum(expenses.filter((e) => e.paid_by === "me")),
     institute: sum(expenses.filter((e) => e.paid_by === "institute")),
+    other: sum(expenses.filter((e) => e.paid_by === "other")),
     categories,
     missingRate: expenses.filter((e) => inShekels(e) === null).length,
     missingReceipt: expenses.filter((e) => !e.receipt_id).length,
   };
 }
+
+/** Who paid, by name. "me" is whoever submits the report. */
+export const payer = (e: Pick<Expense, "paid_by" | "payer_name">, reporter: string) =>
+  (e.paid_by === "me" ? reporter.trim() : e.paid_by === "other" ? e.payer_name?.trim() : "") || PAID_BY[e.paid_by];
 
 export const money = (amount: number, currency = "ILS") =>
   new Intl.NumberFormat("he-IL", { style: "currency", currency, currencyDisplay: currency === "ILS" ? "symbol" : "code" }).format(amount);
@@ -37,7 +42,7 @@ export async function fetchRate(currency: string, date?: string, into = "ILS"): 
 }
 
 /** A CSV that Excel opens correctly in Hebrew. */
-export function toCsv(expenses: Expense[]): string {
+export function toCsv(expenses: Expense[], reporter = ""): string {
   const cell = (value: string | number) => {
     // A leading = + - @ would be run as a formula by Excel.
     const text = typeof value === "string" ? value.replace(/^[=+\-@\t\r]/, "'$&") : String(value);
@@ -45,7 +50,7 @@ export function toCsv(expenses: Expense[]): string {
   };
   const rows = expenses.map((e, i) => [
     i + 1, e.date, EXPENSE_CATEGORIES[e.category], e.description, e.amount, e.currency,
-    e.currency === "ILS" ? 1 : (e.rate ?? ""), inShekels(e) ?? "", PAID_BY[e.paid_by], e.receipt_id ? "יש" : "אין",
+    e.currency === "ILS" ? 1 : (e.rate ?? ""), inShekels(e) ?? "", payer(e, reporter), e.receipt_id ? "יש" : "אין",
   ]);
   const head = ["מספר", "תאריך", "סוג", "פירוט", "סכום", "מטבע", "שער", "סכום בש״ח", "מי שילם", "קבלה"];
   return "\uFEFF" + [head, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");

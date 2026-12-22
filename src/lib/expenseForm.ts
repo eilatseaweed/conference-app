@@ -1,9 +1,12 @@
 import { inShekels } from "./expenses";
 import { tripDays } from "./schedule";
 import { dayRate, inIsrael, type Rates, type TravelRequest } from "./request";
+import type { TripReport } from "./tripReport";
 import type { ConfEvent, Conference, Expense, ExpenseCategory } from "./types";
 
 /** What the institute's expense form needs beyond the expenses themselves. */
+/** One approved request in the institute's system. A trip can have several, for example one for the car. */
+export type Requisition = { number: string; note: string; total: string };
 export type Scope = "abroad" | "israel";
 export type ExpenseForm = {
   /** Missing in forms saved before the choice existed; read it with scopeOf. */
@@ -13,6 +16,10 @@ export type ExpenseForm = {
   budgetItem: string;
   requisition: string;
   requisitionTotal: string;
+  /** What the first requisition covers; asked only when there are more. */
+  requisitionNote?: string;
+  moreRequisitions?: Requisition[];
+  tripReport?: TripReport;
   from: string;
   to: string;
   purpose: string;
@@ -64,6 +71,14 @@ export function formLines(expenses: Expense[], hasAllowance: boolean): Record<Li
   return lines;
 }
 
+/** The requisitions that were filled in, and their sum. */
+export function requisitionsOf(form: ExpenseForm) {
+  const more = form.moreRequisitions ?? [];
+  const list = [{ number: form.requisition, note: more.length ? form.requisitionNote ?? "" : "", total: form.requisitionTotal }, ...more]
+    .filter((r) => r.number || num(r.total) > 0);
+  return { list, total: round(list.reduce((t, r) => t + num(r.total), 0)) };
+}
+
 export function formTotals(saved: ExpenseForm, expenses: Expense[], scope: Scope = "abroad") {
   // Values typed before switching to a trip in Israel stay saved, but do not count.
   const form = scope === "israel" ? { ...saved, days: "", noReceiptNights: "", advance: "", usdRate: "" } : saved;
@@ -81,7 +96,7 @@ export function formTotals(saved: ExpenseForm, expenses: Expense[], scope: Scope
   const advance = scope === "israel" ? round(num(form.advanceIls ?? "")) : round(num(form.advance) * rate);
   return {
     lines, allowanceUsd, allowance, noReceiptUsd, noReceipt, total, advance,
-    /** Positive: owed to the traveller. What the institute paid directly is in the total but not here. */
+    /** Positive: owed to the traveller. What the institute or someone else paid is in the total but not here. */
     balance: round(mine + allowance + noReceipt - advance),
     mealsLeftOut: expenses.length - counted.length,
     missingRate: counted.filter((e) => inShekels(e) === null).length,

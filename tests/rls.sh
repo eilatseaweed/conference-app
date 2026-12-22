@@ -15,5 +15,10 @@ sql -f supabase/migrations/0002_expenses_captures_places.sql
 sql -f supabase/migrations/0002_expenses_captures_places.sql  # must be safe to repeat
 sql -f supabase/migrations/0003_institute_forms.sql
 sql -f supabase/migrations/0003_institute_forms.sql
+sed "/^create table/,/^grant/d" supabase/migrations/0004_expense_payer.sql | sql  # part 1 alone, as some projects ran it
+sql -f supabase/migrations/0004_expense_payer.sql
+sql -f supabase/migrations/0004_expense_payer.sql
+sql -f supabase/migrations/0005_diary.sql
+sql -f supabase/migrations/0005_diary.sql
 sql -f tests/rls.sql
 echo "RLS checks passed"

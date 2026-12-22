@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { byTopic } from "../lib/captures";
-import { formatShort, today } from "../lib/dates";
+import { byTopic, emptyCapture } from "../lib/captures";
+import { formatShort } from "../lib/dates";
+import { keepNotes, sendNotes, unsentNotes, type Live } from "../lib/liveNotes";
 import { openFile, removeFiles, saveFile, takeFiles } from "../lib/files";
 import { canRecord, forgetRecording, record, recordingFile, savedRecordings, type Recording, type SavedRecording } from "../lib/recorder";
 import type { Store, User } from "../lib/store";
@@ -25,12 +26,23 @@ export function Captures(props: Props) {
     const photos = await crop(takeFiles(input));
     if (!photos.length) return;
     setBusy(true);
-    const time = new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
     let created = "";
     await run(async () => {
-      const [capture] = await store.insert("captures", [{ ...emptyCapture(conference), kind: "poster", title: `צילום מ־${time}` }]);
+      const [capture] = await store.insert("captures", [{ ...emptyCapture(conference), kind: "poster", title: `צילום מ־${clock()}` }]);
       created = capture!.id;
       for (const file of photos) await saveFile(store, user, file, { conference_id: conference.id, category: "capture", capture_id: created });
+    });
+    setBusy(false);
+    if (created) location.hash = `#/${conference.id}/captures/${created}`;
+  }
+
+  /** A talk that was not planned: opens at once, and the name can wait. */
+  async function startTalk() {
+    setBusy(true);
+    let created = "";
+    await run(async () => {
+      const [capture] = await store.insert("captures", [{ ...emptyCapture(conference), title: `הרצאה ב־${clock()}` }]);
+      created = capture!.id;
     });
     setBusy(false);
     if (created) location.hash = `#/${conference.id}/captures/${created}`;
@@ -39,13 +51,14 @@ export function Captures(props: Props) {
   return (
     <>
       <div className="actions">
-        <label className="button primary file-pick">{busy ? "שומר…" : "צילום מהיר"}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => void quickPhoto(e.target)} /></label>
-        <button onClick={() => setAdding(true)}>הרצאה או פוסטר</button>
-        {captures.length > 0 && <a className="button" href={`#/${conference.id}/summary-report`}>דו״ח מסכם</a>}
+        <button className="primary" disabled={busy} onClick={() => void startTalk()}>הרצאה עכשיו</button>
+        <label className="button file-pick">{busy ? "שומר…" : "צילום מהיר"}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => void quickPhoto(e.target)} /></label>
+        <button onClick={() => setAdding(true)}>הוספה עם פרטים</button>
+        <a className="button" href={`#/${conference.id}/summary-report`}>יומן הכנס</a>
       </div>
-      <p className="hint">אחרי הצילום ייפתח מסך חיתוך, ואפשר לדלג עליו.</p>
+      <p className="hint">הרצאה שכבר נמצאת בלו״ז אפשר לפתוח משם. אחרי צילום ייפתח מסך חיתוך, ואפשר לדלג עליו.</p>
       {cropScreen}
-      {!captures.length && <p className="empty">כאן מתעדים עבודות של אחרים: צילומי פוסטרים ושקפים, הקלטות, הערות ופרטי קשר. הדו״ח המסכם מסודר לפי הנושא שרושמים.</p>}
+      {!captures.length && <p className="empty">כאן מתעדים עבודות של אחרים: צילומי פוסטרים ושקפים, הקלטות, הערות ופרטי קשר. הכול נאסף ליומן הכנס.</p>}
       {byTopic(captures).map(({ topic, items }) => (
         <section key={topic}>
           <h2>{topic}</h2>
@@ -71,10 +84,51 @@ export function Captures(props: Props) {
   );
 }
 
-function emptyCapture(conference: Conference): Draft<Capture> {
-  const now = today();
-  const date = now >= conference.start_date && now <= conference.end_date ? now : conference.start_date;
-  return { conference_id: conference.id, kind: "talk", title: "", date, topic: "", people: "", affiliation: "", email: "", link: "", notes: "", important: false };
+const clock = () => new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+
+/** Typed straight on the page during a talk, with nothing to press. */
+function LiveNotes({ store, user, run, capture }: { store: Store; user: User; run: Run; capture: Capture }) {
+  const [live, setLive] = useState<Live>({ title: capture.title, people: capture.people, notes: capture.notes, ideas: capture.ideas ?? "" });
+  const [status, setStatus] = useState("");
+  const touched = useRef(false);
+  const send = useCallback(async () => {
+    try {
+      await sendNotes(store, user.id, capture.id);
+      setStatus(Object.keys(unsentNotes(user.id, capture.id)).length ? "" : "נשמר");
+    } catch (error) {
+      setStatus(navigator.onLine && error instanceof Error ? `שמור בטלפון בלבד. ${error.message}` : "אין רשת. שמור בטלפון, ויישלח כשתחזור הרשת.");
+    }
+  }, [store, user.id, capture.id]);
+  useEffect(() => {
+    if (!touched.current) return;
+    const timer = setTimeout(() => void send(), 1000);
+    return () => clearTimeout(timer);
+  }, [live, send]);
+  useEffect(() => {
+    const online = () => { if (touched.current) void send(); };
+    addEventListener("online", online);
+    return () => {
+      removeEventListener("online", online);
+      // The other screens read the loaded data, so refresh it on the way out.
+      if (touched.current) void send().then(() => run(async () => {}));
+    };
+  }, [send, run]);
+  const set = (patch: Live) => {
+    touched.current = true;
+    keepNotes(user.id, capture.id, patch);
+    setLive({ ...live, ...patch });
+    setStatus("");
+  };
+  return (
+    <div className="live-notes">
+      <label className="long-text"><strong>כותרת</strong><input dir="auto" value={live.title} onChange={(e) => set({ title: e.target.value })}
+        onFocus={(e) => { if (/^(הרצאה ב־|צילום מ־)\d/.test(e.target.value)) e.target.select(); }} /></label>
+      <label className="long-text"><strong>{capture.kind === "talk" ? "מרצה" : "חוקרים"}</strong><input dir="auto" value={live.people} onChange={(e) => set({ people: e.target.value })} /></label>
+      <label className="long-text"><strong>ראשי פרקים</strong><textarea dir="auto" rows={5} value={live.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
+      <label className="long-text"><strong>רעיונות שלי</strong><textarea dir="auto" rows={2} value={live.ideas} onChange={(e) => set({ ideas: e.target.value })} /></label>
+      <p className="hint" role="status">{status || "נשמר לבד תוך כדי כתיבה."}</p>
+    </div>
+  );
 }
 
 function CaptureDetail({ store, user, run, conference, captures, capture: c, files }: Props & { capture: Capture }) {
@@ -96,10 +150,11 @@ function CaptureDetail({ store, user, run, conference, captures, capture: c, fil
   return (
     <section>
       <a href={`#/${conference.id}/captures`}>כל התיעוד</a>
-      <div className="top"><h2>{c.important && "★ "}<bdi>{c.title}</bdi></h2><button className="quiet" onClick={() => setEditing(true)}>עריכת פרטים</button></div>
-      <p className="hint">{CAPTURE_KINDS[c.kind]}, {formatShort(c.date)}{c.topic && <>, <bdi>{c.topic}</bdi></>}</p>
-      {(c.people || c.affiliation || c.email) && <p>{[c.people, c.affiliation, c.email].filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}<bdi>{part}</bdi></span>)}</p>}
-      {c.notes && <p className="pre" dir="auto">{c.notes}</p>}
+      <div className="top">
+        <p className="hint">{c.important && "★ "}{[CAPTURE_KINDS[c.kind], formatShort(c.date), c.topic, c.affiliation, c.email].filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}<bdi>{part}</bdi></span>)}</p>
+        <button className="quiet" onClick={() => setEditing(true)}>עריכת פרטים</button>
+      </div>
+      <LiveNotes store={store} user={user} run={run} capture={c} />
       <div className="actions">
         <label className="button file-pick">{busy ? "שומר…" : "צילום"}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => void addPhotos(e.target)} /></label>
         <label className="button file-pick">מהגלריה<input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => void addPhotos(e.target)} /></label>
@@ -199,13 +254,13 @@ function CaptureForm({ store, run, conference, captures, capture, files = [], on
 
   async function submit(form: FormData) {
     const text = (name: string) => String(form.get(name) ?? "").trim();
-    const draft: Draft<Capture> = {
-      conference_id: conference.id, kind: text("kind") as CaptureKind, title: text("title"), date: text("date"),
-      topic: text("topic"), people: text("people"), affiliation: text("affiliation"), email: text("email"),
-      link: text("link"), notes: text("notes"), important: form.get("important") === "on",
+    const details = {
+      kind: text("kind") as CaptureKind, date: text("date"), topic: text("topic"), affiliation: text("affiliation"),
+      email: text("email"), link: text("link"), important: form.get("important") === "on",
     };
     return run(async () => {
-      if (capture) return store.update("captures", capture.id, draft);
+      if (capture) return store.update("captures", capture.id, details);
+      const draft: Draft<Capture> = { ...initial, ...details, title: text("title"), people: text("people"), notes: text("notes") };
       const [created] = await store.insert("captures", [draft]);
       location.hash = `#/${conference.id}/captures/${created!.id}`;
     });
@@ -232,14 +287,15 @@ function CaptureForm({ store, run, conference, captures, capture, files = [], on
         </label>
         <label>תאריך<input name="date" type="date" defaultValue={initial.date} required /></label>
       </div>
-      <label>כותרת<input name="title" dir="auto" defaultValue={initial.title} pattern=".*\S.*" required /></label>
-      <label>נושא, לסידור הדו״ח<input name="topic" dir="auto" list="topics" defaultValue={initial.topic} /></label>
+      {/* On an existing one these are typed on the page itself. */}
+      {!capture && <label>כותרת<input name="title" dir="auto" pattern=".*\S.*" required /></label>}
+      <label>נושא, לסידור היומן<input name="topic" dir="auto" list="topics" defaultValue={initial.topic} /></label>
       <datalist id="topics">{topics.map((t) => <option key={t} value={t} />)}</datalist>
-      <label>חוקרים<input name="people" dir="auto" defaultValue={initial.people} /></label>
+      {!capture && <label>חוקרים<input name="people" dir="auto" /></label>}
       <label>שיוך<input name="affiliation" dir="auto" defaultValue={initial.affiliation} /></label>
       <label>מייל<input name="email" type="email" dir="ltr" defaultValue={initial.email} /></label>
       <label>קישור או DOI<input name="link" dir="ltr" inputMode="url" defaultValue={initial.link} /></label>
-      <label>הערות ונקודות עיקריות<textarea name="notes" dir="auto" rows={4} defaultValue={initial.notes} /></label>
+      {!capture && <label>ראשי פרקים<textarea name="notes" dir="auto" rows={4} /></label>}
       <label className="check"><input type="checkbox" name="important" defaultChecked={initial.important} />חשוב</label>
     </Dialog>
   );

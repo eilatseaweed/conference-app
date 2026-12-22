@@ -7,7 +7,7 @@
 ## הקמת Supabase (פעם אחת)
 
 1. ליצור פרויקט חדש ב־https://supabase.com/dashboard, או לבחור פרויקט קיים. כל השמות מתחילים ב־`conf_`, ולכן אין התנגשות עם אפליקציה אחרת.
-2. לפתוח את SQL Editor, ולהריץ לפי הסדר את `supabase/migrations/0001_init.sql`, `0002_expenses_captures_places.sql` ו־`0003_institute_forms.sql` שבאותה תיקייה.
+2. לפתוח את SQL Editor, ולהריץ לפי הסדר את `supabase/migrations/0001_init.sql`, `0002_expenses_captures_places.sql`, `0003_institute_forms.sql`, `0004_expense_payer.sql` ו־`0005_diary.sql` שבאותה תיקייה.
 3. ב־Authentication לבטל הרשמה עצמאית של משתמשים חדשים (בפרויקט משותף רק אם האפליקציה האחרת לא צריכה אותה), ואז להוסיף משתמש עם מייל וסיסמה.
 4. להעתיק את כתובת הפרויקט ואת המפתח הציבורי (publishable) אל `.env.production`. לא את המפתח הסודי.
 

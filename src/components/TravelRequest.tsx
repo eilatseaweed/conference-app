@@ -5,11 +5,12 @@ import {
   dayRate, draftRequest, emptyStay, isAbroad, isUplifted, legDays, lodgingCap, parseInstitution, requestTotal, stayTotals,
   type Institution, type Rates, type Stay, type TravelRequest,
 } from "../lib/request";
-import type { Store } from "../lib/store";
+import type { Store, User } from "../lib/store";
 import type { Conference } from "../lib/types";
 import type { Data, Run } from "../useData";
 import { Dialog } from "./Dialog";
 import { NAME_KEY } from "./Reports";
+import { SaveCopy } from "./SaveCopy";
 import { useSavedForm } from "./useSavedForm";
 
 type TabProps = { store: Store; run: Run; conference: Conference; data: Data };
@@ -99,12 +100,12 @@ function RequestForm({ store, run, conference, data, institution }: TabProps & {
   });
 
   function changeItem<K extends "legs" | "flights" | "stays">(key: K, index: number, patch: Partial<TravelRequest[K][number]>) {
-    const items = latest.current[key].map((item, i) => (i === index ? { ...item, ...patch } : item));
+    const items = latest()[key].map((item, i) => (i === index ? { ...item, ...patch } : item));
     change({ [key]: items } as Partial<TravelRequest>);
   }
   /** Country or lodging changes bring the matching rate from the table. */
   function changeStay(index: number, patch: Partial<Stay>) {
-    const next = { ...latest.current.stays[index]!, ...patch };
+    const next = { ...latest().stays[index]!, ...patch };
     const rate = r.currency === "USD" ? dayRate(next, rates) : null;
     changeItem("stays", index, { ...patch, dayRate: rate === null ? "" : String(rate) });
   }
@@ -322,7 +323,7 @@ function Declarations({ institution }: { institution: Institution }) {
 export const Fill = ({ children }: { children?: string | number }) => <span className="fill"><bdi>{children || "\u00A0"}</bdi></span>;
 
 /** The printed form. It keeps the numbering of the original, which its own text refers to. */
-export function RequestDocument({ conference, data }: { conference: Conference; data: Data }) {
+export function RequestDocument({ store, user, run, conference, data }: TabProps & { user: User }) {
   const institution = data.institutions[0]?.data;
   const r = data.forms.find((f) => f.kind === "request")?.data as TravelRequest | undefined;
   usePageTitle(`בקשת נסיעה ${conference.name} ${r?.name ?? ""}`.trim());
@@ -336,7 +337,8 @@ export function RequestDocument({ conference, data }: { conference: Conference; 
 
   return (
     <main className="page form-doc">
-      <div className="no-print report-tools">{back}<div className="actions"><button className="primary" onClick={() => print()}>שמירה כ־PDF או הדפסה</button></div>
+      <div className="no-print report-tools">{back}<div className="actions"><button className="primary" onClick={() => print()}>שמירה כ־PDF או הדפסה</button>
+        <SaveCopy store={store} user={user} run={run} conference={conference} files={data.files} kind="request" /></div>
         <p className="hint">בחלון שנפתח בוחרים ״שמירה כ־PDF״, ואז שולחים את הקובץ.</p></div>
       <header><img src={institution.logo} alt={institution.name} /><p>{institution.name}<br /><small>{form.reference}</small></p></header>
       <h1>{form.title}</h1>

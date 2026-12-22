@@ -1,4 +1,11 @@
-import type { Capture } from "./types";
+import { today } from "./dates";
+import type { Capture, Conference, Draft } from "./types";
+
+export function emptyCapture(conference: Conference): Draft<Capture> {
+  const now = today();
+  const date = now >= conference.start_date && now <= conference.end_date ? now : conference.start_date;
+  return { conference_id: conference.id, kind: "talk", title: "", date, topic: "", people: "", affiliation: "", email: "", link: "", notes: "", important: false };
+}
 
 export const NO_TOPIC = "ללא נושא";
 

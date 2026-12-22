@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { today } from "../lib/dates";
 import { safeUrl } from "../lib/schedule";
-import type { Store } from "../lib/store";
+import { conferenceNotices } from "../lib/hebrewDays";
+import type { Store, User } from "../lib/store";
 import { checklistFor, type Preset } from "../lib/templates";
 import type { Conference, Draft, StoredFile } from "../lib/types";
 import type { Run } from "../useData";
 import { Dialog } from "./Dialog";
+import { Notices } from "./Notices";
 
 /** Creates a conference with its checklist. A failure part way removes the half-made one. */
 export async function createConference(store: Store, draft: Draft<Conference>, preset?: Preset) {
@@ -25,10 +27,13 @@ export async function createConference(store: Store, draft: Draft<Conference>, p
   location.hash = `#/${conference_id}`;
 }
 
-type Props = { store: Store; run: Run; conference?: Conference; files?: StoredFile[]; onClose: () => void };
+type Props = { store: Store; user: User; run: Run; conference?: Conference; files?: StoredFile[]; onClose: () => void };
 
-export function ConferenceForm({ store, run, conference, files = [], onClose }: Props) {
+export function ConferenceForm({ store, user, run, conference, files = [], onClose }: Props) {
   const [start, setStart] = useState(conference?.start_date ?? "");
+
+  const [end, setEnd] = useState(conference?.end_date ?? "");
+  const notices = user.hideHebrewDays ? [] : conferenceNotices(start, end);
 
   function submit(form: FormData) {
     const text = (name: string) => String(form.get(name) ?? "").trim();
@@ -61,8 +66,9 @@ export function ConferenceForm({ store, run, conference, files = [], onClose }: 
       <label>שם הכנס<input name="name" defaultValue={conference?.name} pattern=".*\S.*" required /></label>
       <div className="pair">
         <label>מתאריך<input name="start_date" type="date" value={start} onChange={(e) => setStart(e.target.value)} required /></label>
-        <label>עד תאריך<input name="end_date" type="date" min={start} defaultValue={conference?.end_date} required /></label>
+        <label>עד תאריך<input name="end_date" type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} required /></label>
       </div>
+      <Notices items={notices} />
       <div className="pair">
         <label>עיר<input name="city" defaultValue={conference?.city} /></label>
         <label>מדינה<input name="country" defaultValue={conference?.country} /></label>

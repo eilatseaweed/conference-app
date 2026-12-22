@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import { sendAllNotes, unsentNotes } from "./lib/liveNotes";
 import type { Store } from "./lib/store";
 import type { Tables } from "./lib/types";
 
 export type Data = { [T in keyof Tables]: Tables[T][] };
 
-export function useData(store: Store, onError: (error: unknown) => void) {
+export function useData(store: Store, userId: string, onError: (error: unknown) => void) {
   const [data, setData] = useState<Data | null>(null);
 
   const reload = useCallback(async () => {
-    const [conferences, events, tasks, files, expenses, captures, places, institutions, forms] = await Promise.all([
+    const [conferences, events, tasks, files, expenses, captures, places, institutions, forms, cards] = await Promise.all([
       store.list("conferences"),
       store.list("events"),
       store.list("tasks"),
@@ -18,16 +19,23 @@ export function useData(store: Store, onError: (error: unknown) => void) {
       store.list("places"),
       store.list("institutions"),
       store.list("forms"),
+      store.list("cards"),
     ]);
     conferences.sort((a, b) => a.start_date.localeCompare(b.start_date));
     tasks.sort((a, b) => a.position - b.position);
     expenses.sort((a, b) => a.date.localeCompare(b.date));
-    setData({ conferences, events, tasks, files, expenses, captures, places, institutions, forms });
-  }, [store]);
+    setData({ conferences, events, tasks, files, expenses, captures: captures.map((c) => ({ ...c, ...unsentNotes(userId, c.id) })), places, institutions, forms, cards });
+    return captures;
+  }, [store, userId]);
 
   useEffect(() => {
-    reload().catch(onError);
-  }, [reload, onError]);
+    // Notes typed without a network are sent on opening the app and whenever the network returns.
+    const load = async () => { if (await sendAllNotes(store, userId, await reload())) await reload(); };
+    const start = () => void load().catch(onError);
+    start();
+    addEventListener("online", start);
+    return () => removeEventListener("online", start);
+  }, [reload, onError, store, userId]);
 
   /** Runs a change, then refreshes. Resolves to false when it failed, so forms can stay open. */
   const run = useCallback(

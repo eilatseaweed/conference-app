@@ -4,6 +4,12 @@ import type { Forms, FormKind, SavedForm } from "../lib/types";
 import type { Run } from "../useData";
 
 type Signed = { signature: string; signedOn: string };
+type Open = { data: Forms[FormKind]; rowId?: string; dirty: boolean; saving: number; queue: Promise<boolean> };
+/**
+ * Forms with changes on their way to the database. Two screens edit the same form, so the next
+ * screen continues from here and not from the loaded copy, which may be a moment behind.
+ */
+const unsaved = new Map<string, Open>();
 
 /**
  * A long form that saves itself a moment after typing stops, one save at a time,
@@ -13,29 +19,34 @@ export function useSavedForm<K extends FormKind>(
   { store, run, conferenceId, kind, existing, draft }:
   { store: Store; run: Run; conferenceId: string; kind: K; existing?: SavedForm; draft: () => Forms[K] },
 ) {
-  const [form, setForm] = useState<Forms[K]>(() => (existing?.data as Forms[K] | undefined) ?? draft());
+  const key = `${conferenceId}:${kind}`;
+  const [open] = useState<Open>(() => unsaved.get(key)
+    ?? { data: existing?.data ?? draft(), rowId: existing?.id, dirty: !existing, saving: 0, queue: Promise.resolve(true) });
+  const [form, setForm] = useState(open.data as Forms[K]);
   const [status, setStatus] = useState("");
-  const rowId = useRef(existing?.id);
-  const latest = useRef(form);
-  const dirty = useRef(!existing);
-  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
 
   const save = useCallback(() => {
-    queue.current = queue.current.then(async () => {
-      if (!dirty.current) return true;
-      dirty.current = false;
-      setStatus("שומר…");
-      const ok = await run(async () => {
-        if (rowId.current) return store.update("forms", rowId.current, { data: latest.current });
-        const [row] = await store.insert("forms", [{ conference_id: conferenceId, kind, data: latest.current }]);
-        rowId.current = row!.id;
-      });
-      if (!ok) dirty.current = true;
-      setStatus(ok ? "נשמר" : "לא נשמר");
+    open.saving++;
+    unsaved.set(key, open);
+    open.queue = open.queue.then(async () => {
+      let ok = true;
+      if (open.dirty) {
+        open.dirty = false;
+        setStatus("שומר…");
+        ok = await run(async () => {
+          if (open.rowId) return store.update("forms", open.rowId, { data: open.data });
+          const [row] = await store.insert("forms", [{ conference_id: conferenceId, kind, data: open.data }]);
+          open.rowId = row!.id;
+        });
+        if (!ok) open.dirty = true;
+        setStatus(ok ? "נשמר" : "לא נשמר");
+      }
+      open.saving--;
+      if (!open.dirty && !open.saving) unsaved.delete(key);
       return ok;
     });
-    return queue.current;
-  }, [run, store, conferenceId, kind]);
+    return open.queue;
+  }, [open, key, run, store, conferenceId, kind]);
 
   const touched = useRef(false);
   useEffect(() => {
@@ -45,12 +56,15 @@ export function useSavedForm<K extends FormKind>(
   }, [form, save]);
   useEffect(() => () => { if (touched.current) void save(); }, [save]);
 
-  const change = useCallback((patch: Partial<Forms[K]>) => {
-    // A signature belongs to the exact content that was signed.
+  /** A signature belongs to the exact content that was signed, so a change removes it unless it is about something else. */
+  const change = useCallback((patch: Partial<Forms[K]>, keepSignature = false) => {
     const unsigned: Signed = { signature: "", signedOn: "" };
-    latest.current = { ...latest.current, ...unsigned, ...patch };
-    dirty.current = touched.current = true;
-    setForm(latest.current);
-  }, []);
+    open.data = { ...open.data, ...(keepSignature ? {} : unsigned), ...patch } as Forms[K];
+    open.dirty = touched.current = true;
+    unsaved.set(key, open);
+    setForm(open.data as Forms[K]);
+  }, [open, key]);
+  /** The newest content, also inside a callback that started before the last change. */
+  const latest = useCallback(() => open.data as Forms[K], [open]);
   return { form, latest, change, save, status };
 }

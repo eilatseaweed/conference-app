@@ -27,10 +27,11 @@ async function withBlobs<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) =
 export function demoStore(): Store {
   return {
     demo: true,
-    currentUser: async () => ({ id: "demo", email: "" }),
+    currentUser: async () => ({ id: "demo", email: "", hideHebrewDays: localStorage.getItem("demo:hide-hebrew-days") === "true" }),
     onUserChange: () => () => {},
     signIn: async () => {},
     signOut: async () => {},
+    setHideHebrewDays: async (hide) => localStorage.setItem("demo:hide-hebrew-days", String(hide)),
     list: async (table) => read(table) as never,
     async insert(table, rows) {
       const added = rows.map((row) => ({ ...row, id: crypto.randomUUID() }));
