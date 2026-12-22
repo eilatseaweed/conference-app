@@ -48,6 +48,7 @@ export type TravelRequest = {
   currency: "USD" | "EUR";
   legs: Leg[];
   fundedBy: "fund" | "project";
+  /** Holds the name of the project; its number is part of the budget item. The key stays as it is in saved forms. */
   projectNumber: string;
   flights: Flight[];
   stays: Stay[];

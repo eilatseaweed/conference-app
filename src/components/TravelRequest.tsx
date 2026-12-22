@@ -193,7 +193,7 @@ function RequestForm({ store, user, onUser, run, conference, data, institution }
             <option value="fund">קרן השתלמות</option><option value="project">פרויקט</option>
           </select>
         </label>
-        {r.fundedBy === "project" && <label>מספר פרויקט<input dir="ltr" value={r.projectNumber} required onChange={(e) => change({ projectNumber: e.target.value })} /></label>}
+        {r.fundedBy === "project" && <label>שם הפרויקט<input dir="auto" value={r.projectNumber} required onChange={(e) => change({ projectNumber: e.target.value })} /></label>}
         <label>סעיף תקציבי לחיוב<input dir="auto" value={r.budgetItem} onChange={(e) => change({ budgetItem: e.target.value })} /></label>
         {r.fundedBy === "fund" && <FundBudget typed={r.budgetItem.trim()} saved={ownBudget} onFill={() => change({ budgetItem: ownBudget })} onRemember={rememberBudget} />}
         {requisitions.map((q, i) => (
@@ -429,7 +429,7 @@ export function RequestDocument({ store, user, run, conference, data }: TabProps
           <p>מטרת הנסיעה: <Fill>{leg.purpose}</Fill></p>
         </div>
       ))}
-      <h2>3. כיסוי הוצאות ע״ח {r.fundedBy === "fund" ? "קרן השתלמות" : <>פרויקט מס׳ <Fill>{r.projectNumber}</Fill></>}</h2>
+      <h2>3. כיסוי הוצאות ע״ח {r.fundedBy === "fund" ? "קרן השתלמות" : <>פרויקט: <Fill>{r.projectNumber}</Fill></>}</h2>
       <table>
         <thead><tr><th>סעיף</th><th>פירוט</th><th>ימים</th><th>תעריף</th><th>סה״כ</th></tr></thead>
         <tbody>
