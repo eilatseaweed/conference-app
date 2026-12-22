@@ -36,7 +36,7 @@ export type Task = {
   position: number;
 };
 
-export type FileCategory = "talk" | "poster" | "abstract" | "travel" | "other";
+export type FileCategory = "talk" | "poster" | "abstract" | "travel" | "other" | "receipt" | "capture";
 export type StoredFile = {
   id: string;
   conference_id: string;
@@ -45,9 +45,57 @@ export type StoredFile = {
   path: string;
   mime: string;
   size: number;
+  /** The documented talk or poster this photo or recording belongs to. */
+  capture_id: string | null;
 };
 
-export type Tables = { conferences: Conference; events: ConfEvent; tasks: Task; files: StoredFile };
+export type ExpenseCategory =
+  | "flight" | "lodging" | "transport" | "food" | "registration" | "insurance" | "visa" | "communication" | "other";
+export type Expense = {
+  id: string;
+  conference_id: string;
+  date: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: number;
+  currency: string;
+  /** Shekels for one unit of the currency; null until known. */
+  rate: number | null;
+  paid_by: "me" | "institute";
+  receipt_id: string | null;
+};
+
+export type CaptureKind = "talk" | "poster" | "conversation";
+export type Capture = {
+  id: string;
+  conference_id: string;
+  kind: CaptureKind;
+  title: string;
+  date: string;
+  topic: string;
+  people: string;
+  affiliation: string;
+  email: string;
+  link: string;
+  notes: string;
+  important: boolean;
+};
+
+export type PlaceKind = "venue" | "lodging" | "transport" | "food" | "sight" | "info";
+export type Place = {
+  id: string;
+  conference_id: string;
+  kind: PlaceKind;
+  name: string;
+  address: string;
+  link: string;
+  notes: string;
+};
+
+export type Tables = {
+  conferences: Conference; events: ConfEvent; tasks: Task; files: StoredFile;
+  expenses: Expense; captures: Capture; places: Place;
+};
 export type Table = keyof Tables;
 export type Draft<T> = Omit<T, "id">;
 
@@ -66,10 +114,32 @@ export const TASK_CATEGORIES: Record<TaskCategory, string> = {
   packing: "לפני היציאה",
   after: "אחרי הכנס",
 };
-export const FILE_CATEGORIES: Record<FileCategory, string> = {
+/** Categories offered in the files tab. Receipts and captures have tabs of their own. */
+export const FILE_CATEGORIES: Record<Exclude<FileCategory, "receipt" | "capture">, string> = {
   talk: "הרצאה",
   poster: "פוסטר",
   abstract: "תקציר",
   travel: "מסמך נסיעה",
   other: "אחר",
+};
+export const EXPENSE_CATEGORIES: Record<ExpenseCategory, string> = {
+  flight: "טיסות",
+  lodging: "לינה",
+  transport: "תחבורה",
+  food: "אוכל",
+  registration: "דמי הרשמה",
+  insurance: "ביטוח",
+  visa: "ויזה",
+  communication: "תקשורת",
+  other: "אחר",
+};
+export const PAID_BY: Record<Expense["paid_by"], string> = { me: "אני שילמתי", institute: "המוסד שילם" };
+export const CAPTURE_KINDS: Record<CaptureKind, string> = { talk: "הרצאה", poster: "פוסטר", conversation: "שיחה" };
+export const PLACE_KINDS: Record<PlaceKind, string> = {
+  venue: "מקום הכנס",
+  lodging: "לינה",
+  transport: "תחבורה",
+  food: "אוכל",
+  sight: "מה לעשות",
+  info: "טוב לדעת",
 };

@@ -73,8 +73,8 @@ i.travel { background: var(--travel) !important; }
 .conf-head { display: grid; gap: 4px; }
 .conf-head .notes { color: var(--soft); }
 .site { justify-self: start; padding: 8px 0; font-weight: 600; }
-.tabs { display: flex; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
-.tabs a { flex: 1; text-align: center; padding: 12px 4px; text-decoration: none; color: var(--soft); border-bottom: 3px solid transparent; }
+.tabs { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.tabs a { flex: 1 0 auto; white-space: nowrap; text-align: center; padding: 12px 10px; text-decoration: none; color: var(--soft); border-bottom: 3px solid transparent; }
 .tabs a[aria-current] { color: var(--sea); border-color: var(--sea); font-weight: 700; }
 
 .days { display: flex; gap: 8px; overflow-x: auto; padding: 4px; }
@@ -110,3 +110,50 @@ form :is(input:not([type="checkbox"]), select, textarea) { width: 100%; min-widt
 .signin { max-width: 380px; margin: 0 auto; padding: 18vh 20px 40px; display: grid; gap: 24px; }
 .toast { position: fixed; inset: auto 12px 12px; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--late); color: var(--bg); }
 .toast button { flex: none; background: none; border-color: currentColor; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer; }
+.button.primary { background: var(--sea); border-color: var(--sea); color: var(--on-sea); }
+/* The input stays reachable by keyboard and screen readers, but only its label shows. */
+.file-pick { position: relative; overflow: hidden; }
+.file-pick input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file-pick:focus-within { outline: 3px solid var(--travel); outline-offset: 2px; }
+form label.file-pick { display: inline-flex; font-size: 1rem; }
+.rate { align-items: end; }
+.sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.sums dt { color: var(--soft); font-size: .85rem; }
+.sums dd { margin: 0; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.recorder { display: grid; gap: 6px; justify-items: start; }
+.danger-fill { background: var(--late); border-color: var(--late); color: var(--bg); font-weight: 600; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.photos figure { margin: 0; }
+.photos .sound { grid-column: 1 / -1; }
+.photos img, .photo-wait { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--wash); border-radius: 8px; }
+.bare { display: block; width: 100%; padding: 0; border: 0; background: none; }
+audio { width: 100%; }
+.place { padding: 4px 14px 12px; }
+.links { display: flex; gap: 20px; }
+.links a { padding: 8px 0; }
+
+.report-tools { display: grid; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.report-tools label { display: grid; gap: 4px; }
+.report-tools input { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.nowrap { white-space: nowrap; }
+.summary { width: auto; min-width: 260px; }
+.total { font-weight: 700; }
+.receipt { margin: 0; }
+.receipt img { max-width: 100%; max-height: 520px; border-radius: 6px; }
+article { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
+
+@media print {
+  :root { --ink: #000; --soft: #444; --bg: #fff; --surface: #fff; --line: #999; --wash: #fff; --sea: #000; --late: #000; color-scheme: light; }
+  .no-print, .toast { display: none; }
+  .page { max-width: none; padding: 0; }
+  tr, figure, article, h2 { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .receipt img { max-height: 230mm; }
+}

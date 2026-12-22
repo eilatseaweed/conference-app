@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { addMonths, dateRange, formatRange, monthGrid, relativeDay } from "../src/lib/dates";
 import { eventsOn, safeUrl, tripDays } from "../src/lib/schedule";
 import { checklistFor, ISAP_2027 } from "../src/lib/templates";
-import type { ConfEvent, Conference } from "../src/lib/types";
+import { byTopic, contacts } from "../src/lib/captures";
+import { inShekels, toCsv, totals } from "../src/lib/expenses";
+import type { Capture, ConfEvent, Conference, Expense } from "../src/lib/types";
 
 const conference: Conference = { id: "c", ...ISAP_2027.conference };
 const event = (over: Partial<ConfEvent>): ConfEvent => ({
@@ -66,5 +68,43 @@ describe("checklist", () => {
     const tasks = checklistFor("2026-12-06", "2026-12-10", "2026-12-22");
     expect(tasks.every((t) => t.category === "after")).toBe(true);
     expect(tasks.find((t) => t.title.includes("דו״ח הוצאות"))?.due_date).toBe("2026-12-24");
+  });
+});
+
+const expense = (over: Partial<Expense>): Expense => ({
+  id: "x", conference_id: "c", date: "2027-11-22", category: "food", description: "", amount: 10,
+  currency: "ILS", rate: null, paid_by: "me", receipt_id: null, ...over,
+});
+
+describe("expenses", () => {
+  it("converts, and never counts an unknown rate as zero silently", () => {
+    expect(inShekels(expense({ amount: 12.5, currency: "AUD", rate: 2.4137 }))).toBe(30.17);
+    expect(inShekels(expense({ currency: "AUD" }))).toBeNull();
+    const sum = totals([
+      expense({ amount: 0.1 }), expense({ amount: 0.2 }), expense({ currency: "USD" }),
+      expense({ amount: 100, paid_by: "institute", category: "flight", receipt_id: "r" }),
+    ]);
+    expect(sum).toMatchObject({ all: 100.3, mine: 0.3, institute: 100, missingRate: 1, missingReceipt: 3 });
+  });
+  it("writes a CSV that Excel reads as text, not formulas", () => {
+    const csv = toCsv([expense({ description: '=1+1 "x"' })]);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain(`"'=1+1 ""x"""`);
+  });
+});
+
+const capture = (over: Partial<Capture>): Capture => ({
+  id: "k", conference_id: "c", kind: "poster", title: "t", date: "2027-11-22", topic: "", people: "",
+  affiliation: "", email: "", link: "", notes: "", important: false, ...over,
+});
+
+describe("captures", () => {
+  it("groups by topic regardless of case, unsorted last", () => {
+    const groups = byTopic([capture({}), capture({}), capture({ topic: "Seaweed" }), capture({ topic: "seaweed " })]);
+    expect(groups.map((g) => [g.topic, g.items.length])).toEqual([["Seaweed", 2], ["ללא נושא", 2]]);
+  });
+  it("lists each contact once", () => {
+    const people = contacts([capture({ people: "A", email: "a@x.org" }), capture({ email: "A@x.org", affiliation: "Lab" }), capture({})]);
+    expect(people).toEqual([{ people: "A", affiliation: "Lab", email: "a@x.org", link: "" }]);
   });
 });

@@ -14,7 +14,10 @@ export async function createConference(store: Store, draft: Draft<Conference>, p
   try {
     const tasks = checklistFor(draft.start_date, draft.end_date, today(), preset?.dueDates);
     await store.insert("tasks", tasks.map((t) => ({ ...t, conference_id })));
-    if (preset) await store.insert("events", preset.events.map((e) => ({ ...e, conference_id })));
+    if (preset) {
+      await store.insert("events", preset.events.map((e) => ({ ...e, conference_id })));
+      await store.insert("places", preset.places.map((p) => ({ ...p, conference_id })));
+    }
   } catch (error) {
     await store.remove("conferences", conference_id).catch(() => {});
     throw error;
@@ -44,7 +47,7 @@ export function ConferenceForm({ store, run, conference, files = [], onClose }: 
       onClose={onClose}
       onSubmit={submit}
       onDelete={conference && {
-        confirm: `למחוק את ${conference.name} עם כל הלו״ז, המשימות והקבצים שלו? אי אפשר לשחזר.`,
+        confirm: `למחוק את ${conference.name} עם כל מה ששמור בו, כולל קבלות, תמונות והקלטות? אי אפשר לשחזר.`,
         run: async () => {
           const ok = await run(async () => {
             await store.removeBlobs(files.map((f) => f.path));

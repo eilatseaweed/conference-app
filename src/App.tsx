@@ -3,7 +3,7 @@ import { ConferencePage } from "./components/ConferencePage";
 import { Home } from "./components/Home";
 import { SignIn } from "./components/SignIn";
 import type { Store, User } from "./lib/store";
-import { useData } from "./useData";
+import { useData, type Data } from "./useData";
 
 export function App({ store }: { store: Store }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -33,6 +33,15 @@ function useHash() {
   return hash;
 }
 
+const dataOf = (data: Data, id: string): Data => {
+  const mine = <T extends { conference_id: string }>(rows: T[]) => rows.filter((row) => row.conference_id === id);
+  return {
+    conferences: data.conferences,
+    events: mine(data.events), tasks: mine(data.tasks), files: mine(data.files),
+    expenses: mine(data.expenses), captures: mine(data.captures), places: mine(data.places),
+  };
+};
+
 function errorText(error: unknown) {
   if (!navigator.onLine) return "אין חיבור לאינטרנט. השינוי לא נשמר.";
   return `הפעולה נכשלה: ${error instanceof Error ? error.message : String(error)}`;
@@ -42,7 +51,7 @@ function Workspace({ store, user }: { store: Store; user: User }) {
   const [error, setError] = useState("");
   const onError = useCallback((e: unknown) => setError(errorText(e)), []);
   const { data, run, reload } = useData(store, onError);
-  const [, id, tab] = useHash().split("/");
+  const [, id, tab, item] = useHash().split("/");
   const conference = data?.conferences.find((c) => c.id === id);
 
   return (
@@ -63,9 +72,8 @@ function Workspace({ store, user }: { store: Store; user: User }) {
           run={run}
           conference={conference}
           tab={tab}
-          events={data.events.filter((e) => e.conference_id === conference.id)}
-          tasks={data.tasks.filter((t) => t.conference_id === conference.id)}
-          files={data.files.filter((f) => f.conference_id === conference.id)}
+          item={item}
+          data={dataOf(data, conference.id)}
         />
       ) : (
         <Home store={store} user={user} data={data} run={run} />

@@ -43,7 +43,7 @@ export function demoStore(): Store {
     async remove(table, id) {
       write(table, read(table).filter((row) => row.id !== id));
       if (table === "conferences")
-        for (const child of ["events", "tasks", "files"] as const)
+        for (const child of ["events", "tasks", "files", "expenses", "captures", "places"] as const)
           write(child, read(child).filter((row) => row.conference_id !== id));
     },
     putBlob: async (path, blob) => void (await withBlobs("readwrite", (s) => s.put(blob, path))),

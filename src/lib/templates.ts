@@ -1,5 +1,5 @@
 import { addDays } from "./dates";
-import type { ConfEvent, Conference, Draft, Task, TaskCategory } from "./types";
+import type { ConfEvent, Conference, Draft, Place, PlaceKind, Task, TaskCategory } from "./types";
 
 type TaskTemplate = { category: TaskCategory; title: string; daysBefore: number };
 
@@ -30,9 +30,11 @@ const AFTER = [
   { title: "מעקב אחרי קשרים חדשים מהכנס", daysAfter: 14 },
 ];
 
+type NewPlace = Draft<Omit<Place, "conference_id">>;
 export type Preset = {
   conference: Draft<Conference>;
   events: Draft<Omit<ConfEvent, "conference_id">>[];
+  places: NewPlace[];
   /** Replaces the suggested due date where the conference published a real one. */
   dueDates: Record<string, string>;
 };
@@ -59,7 +61,10 @@ const deadline = (title: string, date: string, notes = "", important = true) => 
   start_time: null, end_date: null, end_time: null, location: "",
 });
 
-// Source: https://isap2027.com, checked 22 December 2026.
+const place = (kind: PlaceKind, name: string, address = "", link = "", notes = ""): NewPlace =>
+  ({ kind, name, address, link, notes });
+
+// Sources: isap2027.com, transperth.wa.gov.au and westernaustralia.com, checked 22 December 2026.
 export const ISAP_2027: Preset = {
   conference: {
     name: "ISAP 2027",
@@ -75,6 +80,19 @@ export const ISAP_2027: Preset = {
     deadline("הגשת תקציר", "2027-03-15", "באנגלית, עד 300 מילים, בלי טבלאות ותמונות, 3 עד 5 מילות מפתח."),
     deadline("תשובות על תקצירים", "2027-05-30", "", false),
     deadline("סוף הרשמה מוקדמת והרשמת מציגים", "2027-06-30", "לפחות מחבר אחד חייב להירשם עד המועד כדי שהתקציר ייכנס לתוכנית."),
+  ],
+  places: [
+    place("venue", "Boola Katitjin, אוניברסיטת מרדוק", "Boola Katitjin, Murdoch University, Perth", "https://isap2027.com/destination/", "תחנת הרכבת Murdoch במרחק הליכה, עם רכבות ואוטובוסים למרכז העיר ולפרימנטל."),
+    place("transport", "משדה התעופה", "Perth Airport", "https://www.transperth.wa.gov.au/", "כ־20 דקות ברכב למרכז העיר וכ־25 דקות לאוניברסיטה. קו רכבת Airport מגיע לשדה, ואוטובוס 292 החינמי מחבר את טרמינלים 3 ו־4 לתחנת Redcliffe."),
+    place("transport", "תחבורה ציבורית בחינם", "", "https://transperth.wa.gov.au/tickets-fares/free-travel", "אוטובוסי CAT במרכז העיר חינם. בימי ראשון כל הנסיעות חינם למשלמים ב־SmartRider או בכרטיס ללא מגע, ועדיין צריך להעביר את הכרטיס."),
+    place("lodging", "איפה כדאי לישון", "", "https://isap2027.com/destination/", "הכנס ממליץ על מרכז פרת׳, פרימנטל או אזור מרדוק. מחירים מוזלים למשתתפים יפורסמו באתר."),
+    place("sight", "Kings Park", "Kings Park, Perth", "", "פארק גדול עם תצפית על נהר הסוואן ועל העיר."),
+    place("sight", "פרימנטל", "Fremantle, Western Australia", "", "עיר נמל עם המוזיאון הימי וכלא פרימנטל, אתר מורשת עולמית."),
+    place("sight", "האי רוטנסט", "Rottnest Island", "", "אי בלי מכוניות, במעבורת מהירה. חופים, מפרצים וקוואקות."),
+    place("sight", "חוף קוטסלו", "Cottesloe Beach", "", "חוף ידוע לשקיעה מעל האוקיינוס ההודי."),
+    place("sight", "Swan Valley", "Swan Valley, Western Australia", "", "אזור יקבים בנסיעה קצרה מהעיר."),
+    place("info", "שקע חשמל", "", "", "שקע מסוג I, מתח 230V. צריך מתאם."),
+    place("info", "חירום", "", "", "משטרה, אמבולנס וכיבוי: 000."),
   ],
   dueDates: { "הגשת תקציר": "2027-03-15", "הרשמה ותשלום לכנס": "2027-06-30" },
 };
