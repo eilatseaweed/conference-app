@@ -19,7 +19,9 @@ type TabProps = { store: Store; run: Run; conference: Conference; data: Data };
 const symbol = { USD: "$", EUR: "€" };
 export const sum = (amount: number) => amount.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-export function RequestTab({ store, run, conference, data }: TabProps) {
+type OwnSettings = { user: User; onUser: (user: User) => void };
+
+export function RequestTab({ store, user, onUser, run, conference, data }: TabProps & OwnSettings) {
   const saved = data.institutions[0];
   const [message, setMessage] = useState("");
   const [editingRates, setEditingRates] = useState(false);
@@ -50,7 +52,7 @@ export function RequestTab({ store, run, conference, data }: TabProps) {
   );
   return (
     <>
-      <RequestForm store={store} run={run} conference={conference} data={data} institution={saved.data} />
+      <RequestForm store={store} user={user} onUser={onUser} run={run} conference={conference} data={data} institution={saved.data} />
       <details>
         <summary>הגדרות המוסד</summary>
         <p className="hint">{saved.data.name}. תעריפים לשנת {saved.data.rates.year}.</p>
@@ -93,13 +95,23 @@ export function usePageTitle(title: string) {
   }, [title]);
 }
 
-function RequestForm({ store, run, conference, data, institution }: TabProps & { institution: Institution }) {
+function RequestForm({ store, user, onUser, run, conference, data, institution }: TabProps & OwnSettings & { institution: Institution }) {
+  const ownBudget = user.fundBudget ?? "";
   const { rates, hints } = institution;
   const { form: r, latest, change, save, status } = useSavedForm({
     store, run, conferenceId: conference.id, kind: "request",
     existing: data.forms.find((f) => f.kind === "request"),
-    draft: () => draftRequest(conference, data.events, rates, localStorage.getItem(NAME_KEY) ?? ""),
+    draft: () => draftRequest(conference, data.events, rates, localStorage.getItem(NAME_KEY) ?? "", ownBudget),
   });
+
+  /** The number of the fund comes and goes with the fund, so that it is not charged to a project by mistake. */
+  function chooseFunding(fundedBy: TravelRequest["fundedBy"]) {
+    const current = latest().budgetItem;
+    change({ fundedBy, budgetItem: fundedBy === "fund" ? ownBudget || current : current.trim() === ownBudget ? "" : current });
+  }
+  async function rememberBudget(number: string) {
+    if (await run(() => store.setFundBudget(number))) onUser({ ...user, fundBudget: number });
+  }
 
   function changeItem<K extends "legs" | "flights" | "stays">(key: K, index: number, patch: Partial<TravelRequest[K][number]>) {
     const items = latest()[key].map((item, i) => (i === index ? { ...item, ...patch } : item));
@@ -177,12 +189,13 @@ function RequestForm({ store, run, conference, data, institution }: TabProps & {
       <section>
         <h3>מימון</h3>
         <label>על חשבון
-          <select value={r.fundedBy} onChange={(e) => change({ fundedBy: e.target.value as TravelRequest["fundedBy"] })}>
+          <select value={r.fundedBy} onChange={(e) => chooseFunding(e.target.value as TravelRequest["fundedBy"])}>
             <option value="fund">קרן השתלמות</option><option value="project">פרויקט</option>
           </select>
         </label>
         {r.fundedBy === "project" && <label>מספר פרויקט<input dir="ltr" value={r.projectNumber} required onChange={(e) => change({ projectNumber: e.target.value })} /></label>}
         <label>סעיף תקציבי לחיוב<input dir="auto" value={r.budgetItem} onChange={(e) => change({ budgetItem: e.target.value })} /></label>
+        {r.fundedBy === "fund" && <FundBudget typed={r.budgetItem.trim()} saved={ownBudget} onFill={() => change({ budgetItem: ownBudget })} onRemember={rememberBudget} />}
         {requisitions.map((q, i) => (
           <div key={i} className="pair">
             <label>מספר דרישה{i > 0 && ` ${i + 1}`}<input dir="ltr" value={q.number} onChange={(e) => changeRequisition(i, { number: e.target.value })} /></label>
@@ -297,6 +310,24 @@ function RequestForm({ store, run, conference, data, institution }: TabProps & {
 
       <div className="actions save-bar"><button className="primary">תצוגה ושמירה כ־PDF</button><span className="hint" role="status">{status}</span></div>
     </form>
+  );
+}
+
+/** Each user saves the number of their own fund once, and it is filled in from then on. */
+function FundBudget({ typed, saved, onFill, onRemember }: { typed: string; saved: string; onFill: () => void; onRemember: (number: string) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const remember = (number: string) => { setBusy(true); void onRemember(number).finally(() => setBusy(false)); };
+  if (!typed && !saved) return <p className="hint">אפשר להקליד כאן פעם אחת את מספר התקציב של קרן ההשתלמות שלך, ולשמור אותו לפעמים הבאות.</p>;
+  return (
+    <>
+      <p className="hint">{typed === saved ? "זה המספר השמור שלך. הוא ימולא לבד בכל בחירה בקרן השתלמות, ורק החשבון שלך רואה אותו."
+        : saved ? <>המספר השמור שלך: <bdi>{saved}</bdi></> : "המספר נשמר בחשבון שלך בלבד. משתמשים אחרים לא רואים אותו."}</p>
+      <div className="actions">
+        {saved && typed !== saved && <button type="button" onClick={onFill}>מילוי המספר השמור</button>}
+        {typed && typed !== saved && <button type="button" disabled={busy} onClick={() => remember(typed)}>{saved ? "החלפת המספר השמור" : "לזכור את המספר"}</button>}
+        {typed === saved && <button type="button" className="quiet" disabled={busy} onClick={() => remember("")}>מחיקת המספר השמור</button>}
+      </div>
+    </>
   );
 }
 

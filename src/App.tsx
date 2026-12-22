@@ -72,6 +72,7 @@ function Workspace({ store, user, onUser }: { store: Store; user: User; onUser: 
           key={conference.id}
           store={store}
           user={user}
+          onUser={onUser}
           run={run}
           conference={conference}
           tab={tab}

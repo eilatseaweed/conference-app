@@ -146,7 +146,7 @@ export function emptyStay(country: string, days: number, rates: Rates, currency:
 }
 
 /** A first draft from what the app already knows about the trip. */
-export function draftRequest(c: Conference, events: ConfEvent[], rates: Rates, name: string): TravelRequest {
+export function draftRequest(c: Conference, events: ConfEvent[], rates: Rates, name: string, fundBudget = ""): TravelRequest {
   const days = tripDays(c, events.filter((e) => e.kind === "travel"));
   const presents = events.some((e) => e.kind === "my_talk");
   return {
@@ -159,6 +159,6 @@ export function draftRequest(c: Conference, events: ConfEvent[], rates: Rates, n
     flights: [{ to: [c.city, c.country].filter(Boolean).join(", "), amount: "" }],
     stays: [emptyStay(c.country, days.length, rates)],
     car: "", transport: "", other: "", otherDetails: `הרשמה לכנס ${c.name}`,
-    budgetItem: "", signature: "", signedOn: "",
+    budgetItem: fundBudget, signature: "", signedOn: "",
   };
 }

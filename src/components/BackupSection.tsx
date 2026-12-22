@@ -19,7 +19,7 @@ export function BackupSection({ store, user, reload }: { store: Store; user: Use
     if (!navigator.onLine) return setError("אין חיבור לאינטרנט. הגיבוי צריך רשת כדי להוריד את הקבצים.");
     setProgress("אוסף את הנתונים…");
     try {
-      const backup = await makeBackup(store, await reload(), (done, total) => setProgress(total ? `מוריד קבצים: ${done} מתוך ${total}` : "מכין את הגיבוי…"));
+      const backup = await makeBackup(store, user, await reload(), (done, total) => setProgress(total ? `מוריד קבצים: ${done} מתוך ${total}` : "מכין את הגיבוי…"));
       const url = URL.createObjectURL(backup.archive);
       const link = Object.assign(document.createElement("a"), { href: url, download: `conference-backup-${today()}.zip` });
       document.body.append(link);

@@ -1,6 +1,6 @@
 import type { Draft, Table, Tables } from "./types";
 
-export type User = { id: string; email: string; /** Shabbat and holidays are marked unless the user turned them off. */ hideHebrewDays?: boolean };
+export type User = { id: string; email: string; /** Shabbat and holidays are marked unless the user turned them off. */ hideHebrewDays?: boolean; /** The budget number of the user's own study fund. Personal, so it never appears in the code. */ fundBudget?: string };
 
 /** What the screens need from storage. Implemented by Supabase and by a local demo. */
 export interface Store {
@@ -10,6 +10,7 @@ export interface Store {
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   setHideHebrewDays(hide: boolean): Promise<void>;
+  setFundBudget(number: string): Promise<void>;
   list<T extends Table>(table: T): Promise<Tables[T][]>;
   insert<T extends Table>(table: T, rows: Draft<Tables[T]>[]): Promise<Tables[T][]>;
   update<T extends Table>(table: T, id: string, patch: Partial<Draft<Tables[T]>>): Promise<void>;

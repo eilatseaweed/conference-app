@@ -1,6 +1,6 @@
 import { formatDate, today } from "./dates";
 import { toCsv } from "./expenses";
-import type { Store } from "./store";
+import type { Store, User } from "./store";
 import { CAPTURE_KINDS, type Conference, type FileCategory, type StoredFile } from "./types";
 import type { Data } from "../useData";
 import type { Diary } from "./diary";
@@ -60,7 +60,7 @@ async function download(store: Store, file: StoredFile): Promise<Blob> {
 }
 
 /** Everything the person has in the app, in one archive: all the data, and every stored file under its conference. */
-export async function makeBackup(store: Store, data: Data, onProgress: (done: number, total: number) => void): Promise<Backup> {
+export async function makeBackup(store: Store, user: User, data: Data, onProgress: (done: number, total: number) => void): Promise<Backup> {
   const paths = backupPaths(data.conferences, data.files);
   const contents = new Map<string, Blob>();
   const missing: string[] = [];
@@ -97,7 +97,7 @@ export async function makeBackup(store: Store, data: Data, onProgress: (done: nu
   const rows = { ...data, files: data.files.map((f) => ({ ...f, backup_path: contents.has(f.id) ? paths.get(f.id) : null })) };
   const archive = await zip([
     { name: "קרא אותי.txt", content: text(`\uFEFF${about}`) },
-    { name: "data.json", content: text(JSON.stringify({ format: "conference-app-backup", version: 1, created: new Date().toISOString(), data: rows }, null, 1), "application/json") },
+    { name: "data.json", content: text(JSON.stringify({ format: "conference-app-backup", version: 1, created: new Date().toISOString(), settings: { fundBudget: user.fundBudget, hideHebrewDays: user.hideHebrewDays }, data: rows }, null, 1), "application/json") },
     ...readable,
     ...data.files.flatMap((f) => (contents.has(f.id) ? [{ name: paths.get(f.id)!, content: contents.get(f.id)! }] : [])),
   ]);

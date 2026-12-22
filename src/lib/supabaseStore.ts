@@ -5,8 +5,9 @@ import type { Table, Tables } from "./types";
 const PAGE = 1000;
 const BUCKET = "conference-files";
 const MISSING_TABLE = "PGRST205";
-/** Kept with the account itself, so it follows the user between devices and is there without a network. */
+/** Kept with the account itself, so they follow the user between devices and are there without a network. */
 const HIDE_HEBREW_DAYS = "conf_hide_hebrew_days";
+const FUND_BUDGET = "conf_fund_budget";
 const LAST_USER = "conf:last-user";
 // Prefixed so the app can share a Supabase project with another app.
 const remote = (table: Table) => `conf_${table}`;
@@ -39,12 +40,21 @@ export function supabaseStore(url: string, key: string): Store {
   // keeps signing in or out here from touching their session, and theirs from opening this app.
   const client = createClient(url, key, { auth: { storageKey: "conf-auth" } });
   const toUser = (u: { id: string; email?: string; user_metadata?: Record<string, unknown> } | undefined | null): User | null =>
-    u ? { id: u.id, email: u.email ?? "", hideHebrewDays: u.user_metadata?.[HIDE_HEBREW_DAYS] === true } : null;
+    u ? {
+      id: u.id, email: u.email ?? "",
+      hideHebrewDays: u.user_metadata?.[HIDE_HEBREW_DAYS] === true,
+      fundBudget: String(u.user_metadata?.[FUND_BUDGET] ?? ""),
+    } : null;
   const fail = (error: { message: string; code?: string } | null) => {
     if (error?.code === MISSING_TABLE || error?.code === "PGRST204" || error?.message.includes("conf_forms_kind_check"))
       throw new Error("מסד הנתונים עוד לא עודכן. צריך להריץ את קובץ העדכון ב־Supabase.");
     if (error) throw new Error(error.message);
   };
+  async function saveSetting(name: string, value: unknown) {
+    const { data, error } = await client.auth.updateUser({ data: { [name]: value } });
+    fail(error);
+    writeJson(LAST_USER, toUser(data.user));
+  }
 
   return {
     demo: false,
@@ -76,11 +86,8 @@ export function supabaseStore(url: string, key: string): Store {
       await client.auth.signOut({ scope: "local" });
       forgetLocalCopy();
     },
-    async setHideHebrewDays(hide) {
-      const { data, error } = await client.auth.updateUser({ data: { [HIDE_HEBREW_DAYS]: hide } });
-      fail(error);
-      writeJson(LAST_USER, toUser(data.user));
-    },
+    setHideHebrewDays: (hide) => saveSetting(HIDE_HEBREW_DAYS, hide),
+    setFundBudget: (number) => saveSetting(FUND_BUDGET, number),
     async list<T extends Table>(table: T) {
       const userId = readJson<User>(LAST_USER)?.id ?? "";
       const data: unknown[] = [];

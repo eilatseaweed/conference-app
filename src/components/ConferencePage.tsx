@@ -18,10 +18,10 @@ import { Tasks } from "./Tasks";
 import { TripReportDocument, TripReportTab } from "./TripReport";
 
 type Props = {
-  store: Store; user: User; run: Run; conference: Conference; data: Data; tab?: string; item?: string;
+  store: Store; user: User; onUser: (user: User) => void; run: Run; conference: Conference; data: Data; tab?: string; item?: string;
 };
 
-export function ConferencePage({ store, user, run, conference: c, data, tab = "schedule", item }: Props) {
+export function ConferencePage({ store, user, onUser, run, conference: c, data, tab = "schedule", item }: Props) {
   const { events, tasks, files, expenses, captures, places } = data;
   const [editing, setEditing] = useState(false);
   const tabBar = useRef<HTMLElement>(null);
@@ -63,7 +63,7 @@ export function ConferencePage({ store, user, run, conference: c, data, tab = "s
         : tab === "destination" ? <Destination store={store} run={run} conference={c} places={places} />
         : tab === "expense-form" ? <ExpenseFormTab store={store} run={run} conference={c} data={data} />
         : tab === "trip-report" ? <TripReportTab store={store} user={user} run={run} conference={c} data={data} />
-        : tab === "request" ? <RequestTab store={store} run={run} conference={c} data={data} />
+        : tab === "request" ? <RequestTab store={store} user={user} onUser={onUser} run={run} conference={c} data={data} />
         : <Schedule store={store} user={user} run={run} conference={c} events={events} captures={captures} />}
       {editing && <ConferenceForm store={store} user={user} run={run} conference={c} files={files} onClose={() => setEditing(false)} />}
     </main>
