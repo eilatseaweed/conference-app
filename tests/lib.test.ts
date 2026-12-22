@@ -11,7 +11,7 @@ import { emptyCard, vCard } from "../src/lib/card";
 import { paginate, pdfOfImages } from "../src/lib/pdfFile";
 import { dragBox, FULL } from "../src/lib/crop";
 import { draftExpenseForm, formTotals, requisitionsOf, scopeOf } from "../src/lib/expenseForm";
-import { dayRate, draftRequest, lodgingCap, parseInstitution, requestTotal, type Rates } from "../src/lib/request";
+import { dayRate, draftRequest, lodgingCap, missingRates, parseInstitution, requestTotal, type Rates } from "../src/lib/request";
 import { addCaptures, draftTripReport, isWritten } from "../src/lib/tripReport";
 import type { Capture, ConfEvent, Conference, Expense, SavedForm, StoredFile } from "../src/lib/types";
 
@@ -148,6 +148,22 @@ describe("travel request", () => {
     expect(requestTotal(r)).toBe(3650.3);
     r.stays[0]!.lodging = "none";
     expect(requestTotal(r)).toBe(2750.3);
+  });
+  it("adds amounts in their own currencies, and leaves out what has no rate", () => {
+    const r = draftRequest(conference, [], rates, "א");
+    r.stays[0] = { ...r.stays[0]!, dayRate: "", nights: "2", nightRate: "200", nightCurrency: "AUD" };
+    r.flights = [{ to: "", amount: "1000" }, { to: "", amount: "100", currency: "ILS" }];
+    r.rates = { AUD: "0.65" };
+    expect(requestTotal(r)).toBe(1260);
+    expect(missingRates(r)).toEqual(["ILS"]);
+    r.rates = { ...r.rates, ILS: "0.3" };
+    expect(requestTotal(r)).toBe(1290);
+    expect(missingRates(r)).toEqual([]);
+  });
+  it("carries the requisitions into the expense form", () => {
+    const r = { ...draftRequest(conference, [], rates, "א"), requisitions: [{ number: "11", note: "טיסות" }, { number: " ", note: "" }, { number: "22", note: "רכב" }] };
+    const { list } = requisitionsOf(draftExpenseForm(conference, [], rates, "א", r));
+    expect(list.map((q) => [q.number, q.note])).toEqual([["11", "טיסות"], ["22", "רכב"]]);
   });
   it("refuses a file that is not an institution file", () => {
     expect(() => parseInstitution("{}")).toThrow();

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { formatShort } from "../lib/dates";
-import { CURRENCIES, fetchRate, inShekels, money, totals } from "../lib/expenses";
+import { fetchRate, inShekels, money, totals } from "../lib/expenses";
 import { openFile, removeFiles, saveFile, takeFiles } from "../lib/files";
 import type { Store, User } from "../lib/store";
 import { EXPENSE_CATEGORIES, PAID_BY, type Conference, type Draft, type Expense, type ExpenseCategory, type SavedForm, type StoredFile } from "../lib/types";
 import type { Run } from "../useData";
 import { useCropper } from "./Cropper";
+import { CurrencySelect } from "./CurrencySelect";
 import { Dialog } from "./Dialog";
 import { NAME_KEY } from "./Reports";
 
@@ -146,11 +147,7 @@ function ExpenseForm({ store, user, run, conference, reporter, expense, last, re
         : <p className="hint">אחרי הצילום או הבחירה ייפתח מסך לחיתוך התמונה.</p>}
       <div className="pair">
         <label>סכום<input name="amount" type="number" inputMode="decimal" min="0" step="0.01" dir="ltr" defaultValue={expense?.amount} required /></label>
-        <label>מטבע
-          <select dir="ltr" value={currency} onChange={(e) => { setCurrency(e.target.value); setRate(""); setRateNote(""); }}>
-            {[...new Set([currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
+        <CurrencySelect value={currency} onChange={(code) => { setCurrency(code); setRate(""); setRateNote(""); }} />
       </div>
       <label>תאריך<input type="date" value={date} onChange={(e) => { setDate(e.target.value); setRateNote(""); }} required /></label>
       {currency !== "ILS" && (

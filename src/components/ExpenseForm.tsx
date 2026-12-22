@@ -8,7 +8,7 @@ import { PAID_BY, type Conference } from "../lib/types";
 import type { Data, Run } from "../useData";
 import { ExpenseTable, NAME_KEY, PrintButton, Receipts, useReceipts } from "./Reports";
 import { SaveCopy } from "./SaveCopy";
-import { Fill, numeric, Signature, sum, usePageTitle } from "./TravelRequest";
+import { Fill, numeric, Signature, stayOnEnter, sum, usePageTitle } from "./TravelRequest";
 import { isWritten } from "../lib/tripReport";
 import { TripReportPages } from "./TripReport";
 import { useSavedForm } from "./useSavedForm";
@@ -66,7 +66,7 @@ function Editor({ store, run, conference, data, institution }: Props & { institu
   );
 
   return (
-    <form className="request" onSubmit={(e) => { e.preventDefault(); void save().then((ok) => { if (ok) location.hash = `#/${conference.id}/expense-document`; }); }}>
+    <form className="request" onKeyDown={stayOnEnter} onSubmit={(e) => { e.preventDefault(); void save().then((ok) => { if (ok) location.hash = `#/${conference.id}/expense-document`; }); }}>
       <section>
         <a href={`#/${conference.id}/expenses`}>חזרה להוצאות</a>
         <h2>{abroad ? institution.expenseForm.title : ISRAEL_TITLE}</h2>

@@ -37,8 +37,11 @@ export type Rates = {
 };
 
 export type Leg = { from: string; to: string; place: string; purpose: string };
-export type Flight = { to: string; amount: string };
-export type Stay = { country: string; lodging: "receipts" | "none"; days: string; dayRate: string; nights: string; nightRate: string };
+/** A missing currency, here and below, is the currency of the form. */
+export type Flight = { to: string; amount: string; currency?: string };
+export type Stay = { country: string; lodging: "receipts" | "none"; days: string; dayRate: string; nights: string; nightRate: string; nightCurrency?: string };
+/** The number of an approved order in the institute's system, and what it covers. */
+export type RequestRequisition = { number: string; note: string };
 /** Numbers stay as typed text, so an empty field and a zero are different. */
 export type TravelRequest = {
   name: string;
@@ -52,6 +55,13 @@ export type TravelRequest = {
   transport: string;
   other: string;
   otherDetails: string;
+  carCurrency?: string;
+  transportCurrency?: string;
+  otherCurrency?: string;
+  /** What one unit of each other currency is worth in the currency of the form. */
+  rates?: Record<string, string>;
+  requisitions?: RequestRequisition[];
+  notes?: string;
   budgetItem: string;
   signature: string;
   signedOn: string;
@@ -107,11 +117,26 @@ export const stayTotals = (s: Stay) => ({
   allowance: round(num(s.days) * num(s.dayRate)),
   lodging: s.lodging === "none" ? 0 : round(num(s.nights) * num(s.nightRate)),
 });
+
+/** An amount in the currency of the form, or null when the rate is missing. */
+export function converted(r: Pick<TravelRequest, "currency" | "rates">, amount: number, currency = r.currency as string): number | null {
+  if (!amount || currency === r.currency) return amount;
+  const rate = num(r.rates?.[currency] ?? "");
+  return rate > 0 ? round(amount * rate) : null;
+}
+/** Every amount on the form with its currency. The daily allowance is always in the currency of the form. */
+const amounts = (r: TravelRequest): [amount: number, currency: string][] => [
+  ...r.flights.map((f): [number, string] => [num(f.amount), f.currency ?? r.currency]),
+  ...r.stays.flatMap((s): [number, string][] => [[stayTotals(s).allowance, r.currency], [stayTotals(s).lodging, s.nightCurrency ?? r.currency]]),
+  [num(r.car), r.carCurrency ?? r.currency], [num(r.transport), r.transportCurrency ?? r.currency], [num(r.other), r.otherCurrency ?? r.currency],
+];
+/** The other currencies that have an amount, and so need a rate. */
+export const foreignCurrencies = (r: TravelRequest) =>
+  [...new Set(amounts(r).filter(([amount, currency]) => amount > 0 && currency !== r.currency).map(([, currency]) => currency))];
+export const missingRates = (r: TravelRequest) => foreignCurrencies(r).filter((c) => converted(r, 1, c) === null);
 export const requestTotal = (r: TravelRequest) =>
-  round(
-    r.flights.reduce((t, f) => t + num(f.amount), 0) +
-    r.stays.reduce((t, s) => t + stayTotals(s).allowance + stayTotals(s).lodging, 0) +
-    num(r.car) + num(r.transport) + num(r.other));
+  round(amounts(r).reduce((t, [amount, currency]) => t + (converted(r, amount, currency) ?? 0), 0));
+export const requisitionsIn = (r: TravelRequest | undefined) => (r?.requisitions ?? []).filter((q) => q.number.trim());
 
 export const legDays = (leg: Leg) => (leg.from && leg.to && leg.to >= leg.from ? daysBetween(leg.from, leg.to) + 1 : 0);
 

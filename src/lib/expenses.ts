@@ -1,6 +1,6 @@
 import { EXPENSE_CATEGORIES, PAID_BY, type Expense, type ExpenseCategory } from "./types";
 
-export const CURRENCIES = ["ILS", "USD", "EUR", "GBP", "AUD", "CHF", "JPY", "CAD", "NOK", "SEK", "DKK", "SGD", "THB", "CNY", "KRW", "NZD"];
+export const CURRENCIES = ["ILS", "USD", "EUR", "AUD", "DKK", "GBP", "CHF", "JPY", "CAD", "NOK", "SEK", "SGD", "THB", "CNY", "KRW", "NZD"];
 
 /** Shekels, rounded to agorot per line so that the lines always add up to the total. */
 export function inShekels(e: Pick<Expense, "amount" | "currency" | "rate">): number | null {

@@ -1,6 +1,6 @@
 import { inShekels } from "./expenses";
 import { tripDays } from "./schedule";
-import { dayRate, inIsrael, type Rates, type TravelRequest } from "./request";
+import { dayRate, inIsrael, requisitionsIn, type Rates, type TravelRequest } from "./request";
 import type { TripReport } from "./tripReport";
 import type { ConfEvent, Conference, Expense, ExpenseCategory } from "./types";
 
@@ -108,9 +108,11 @@ export function draftExpenseForm(c: Conference, events: ConfEvent[], rates: Rate
   const days = tripDays(c, events.filter((e) => e.kind === "travel"));
   const rate = request?.currency === "USD" && request.stays[0]?.dayRate
     ? request.stays[0].dayRate : String(dayRate({ country: c.country, lodging: "receipts" }, rates) ?? "");
+  const [first, ...more] = requisitionsIn(request);
   return {
     scope: inIsrael(c.country) ? "israel" : "abroad",
-    name: request?.name || name, idNumber: "", budgetItem: request?.budgetItem ?? "", requisition: "", requisitionTotal: "",
+    name: request?.name || name, idNumber: "", budgetItem: request?.budgetItem ?? "", requisition: first?.number ?? "", requisitionTotal: "", requisitionNote: first?.note ?? "",
+    moreRequisitions: more.map((q) => ({ ...q, total: "" })),
     from: days[0]!, to: days.at(-1)!,
     purpose: `${[c.city, c.country].filter(Boolean).join(", ")}: ${request?.legs[0]?.purpose || `השתתפות בכנס ${c.name}`}`,
     days: String(days.length), dayRate: rate, noReceiptNights: "", noReceiptRate: "", usdRate: "", advance: "", signature: "", signedOn: "",
