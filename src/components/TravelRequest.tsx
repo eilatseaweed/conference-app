@@ -229,8 +229,7 @@ function RequestForm({ store, run, conference, data, institution }: TabProps & {
 
       <section>
         <h3>הצהרה וחתימה</h3>
-        <label>תאריך משלוח ההודעה לקב״ט<input type="date" value={r.securityDate} onChange={(e) => change({ securityDate: e.target.value })} /></label>
-        <details><summary>נוסח ההצהרה</summary><Declarations institution={institution} request={r} /></details>
+        <details><summary>נוסח ההצהרה</summary><Declarations institution={institution} /></details>
         <Signature value={r.signature} onChange={(signature) => change({ signature, signedOn: signature ? today() : "" })} />
         <p className="hint">אפשר גם להשאיר ריק ולחתום על הדף. כל שינוי בטופס מוחק את החתימה.</p>
       </section>
@@ -309,11 +308,12 @@ export function Signature({ value, onChange, label = "אני חותם/ת על ה
 const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י"];
 export const numeric = (iso: string) => iso.split("-").reverse().join("/");
 
-function Declarations({ institution, request }: { institution: Institution; request: TravelRequest }) {
+/** The security notice date stays an empty line, to be filled by hand as on the original form. */
+function Declarations({ institution }: { institution: Institution }) {
   return (
     <ol className="letters">
       {institution.form.declarations.map((text, i) => (
-        <li key={i}><span>{LETTERS[i]}.</span><span>{text.replace("{securityDate}", request.securityDate ? numeric(request.securityDate) : "________________")}</span></li>
+        <li key={i}><span>{LETTERS[i]}.</span><span>{text.replace("{securityDate}", "________________")}</span></li>
       ))}
     </ol>
   );
@@ -368,7 +368,7 @@ export function RequestDocument({ conference, data }: { conference: Conference; 
         </tbody>
       </table>
       <h2>4. הצהרת העובד: הובא לידיעתי כדלקמן</h2>
-      <Declarations institution={institution} request={r} />
+      <Declarations institution={institution} />
       <div className="sign-row"><span>חתימת מבקש האישור: {r.signature ? <img src={r.signature} alt="חתימה" /> : <Fill />}</span><span>תאריך: <Fill>{r.signedOn && numeric(r.signedOn)}</Fill></span></div>
       <p><b>5. סעיף תקציבי לחיוב:</b> <Fill>{r.budgetItem}</Fill></p>
       <div className="approvals">

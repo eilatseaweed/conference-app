@@ -52,7 +52,6 @@ export type TravelRequest = {
   transport: string;
   other: string;
   otherDetails: string;
-  securityDate: string;
   budgetItem: string;
   signature: string;
   signedOn: string;
@@ -134,6 +133,6 @@ export function draftRequest(c: Conference, events: ConfEvent[], rates: Rates, n
     flights: [{ to: [c.city, c.country].filter(Boolean).join(", "), amount: "" }],
     stays: [emptyStay(c.country, days.length, rates)],
     car: "", transport: "", other: "", otherDetails: `הרשמה לכנס ${c.name}`,
-    securityDate: "", budgetItem: "", signature: "", signedOn: "",
+    budgetItem: "", signature: "", signedOn: "",
   };
 }

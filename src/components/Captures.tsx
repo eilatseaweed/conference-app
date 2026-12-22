@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { byTopic } from "../lib/captures";
 import { formatShort, today } from "../lib/dates";
-import { openFile, removeFiles, saveFile } from "../lib/files";
+import { openFile, removeFiles, saveFile, takeFiles } from "../lib/files";
 import { canRecord, forgetRecording, record, recordingFile, savedRecordings, type Recording, type SavedRecording } from "../lib/recorder";
 import type { Store, User } from "../lib/store";
 import { CAPTURE_KINDS, type Capture, type CaptureKind, type Conference, type Draft, type StoredFile } from "../lib/types";
 import type { Run } from "../useData";
+import { useCropper } from "./Cropper";
 import { Dialog } from "./Dialog";
 import { isPhoto, Media } from "./Media";
 
@@ -15,19 +16,21 @@ export function Captures(props: Props) {
   const { store, user, run, conference, captures, files, item } = props;
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [crop, cropScreen] = useCropper();
   const chosen = captures.find((c) => c.id === item);
   if (chosen) return <CaptureDetail key={chosen.id} {...props} capture={chosen} files={files.filter((f) => f.capture_id === chosen.id)} />;
 
   /** Photograph first and fill in the details later: a poster session leaves no time to type. */
-  async function quickPhoto(list: FileList | null) {
-    if (!list?.length) return;
+  async function quickPhoto(input: HTMLInputElement) {
+    const photos = await crop(takeFiles(input));
+    if (!photos.length) return;
     setBusy(true);
     const time = new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
     let created = "";
     await run(async () => {
       const [capture] = await store.insert("captures", [{ ...emptyCapture(conference), kind: "poster", title: `צילום מ־${time}` }]);
       created = capture!.id;
-      for (const file of list) await saveFile(store, user, file, { conference_id: conference.id, category: "capture", capture_id: created });
+      for (const file of photos) await saveFile(store, user, file, { conference_id: conference.id, category: "capture", capture_id: created });
     });
     setBusy(false);
     if (created) location.hash = `#/${conference.id}/captures/${created}`;
@@ -36,10 +39,12 @@ export function Captures(props: Props) {
   return (
     <>
       <div className="actions">
-        <label className="button primary file-pick">{busy ? "שומר…" : "צילום מהיר"}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => void quickPhoto(e.target.files)} /></label>
+        <label className="button primary file-pick">{busy ? "שומר…" : "צילום מהיר"}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => void quickPhoto(e.target)} /></label>
         <button onClick={() => setAdding(true)}>הרצאה או פוסטר</button>
         {captures.length > 0 && <a className="button" href={`#/${conference.id}/summary-report`}>דו״ח מסכם</a>}
       </div>
+      <p className="hint">אחרי הצילום ייפתח מסך חיתוך, ואפשר לדלג עליו.</p>
+      {cropScreen}
       {!captures.length && <p className="empty">כאן מתעדים עבודות של אחרים: צילומי פוסטרים ושקפים, הקלטות, הערות ופרטי קשר. הדו״ח המסכם מסודר לפי הנושא שרושמים.</p>}
       {byTopic(captures).map(({ topic, items }) => (
         <section key={topic}>
@@ -75,12 +80,14 @@ function emptyCapture(conference: Conference): Draft<Capture> {
 function CaptureDetail({ store, user, run, conference, captures, capture: c, files }: Props & { capture: Capture }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [crop, cropScreen] = useCropper();
 
-  async function addPhotos(list: FileList | null) {
-    if (!list?.length) return;
+  async function addPhotos(input: HTMLInputElement) {
+    const photos = await crop(takeFiles(input));
+    if (!photos.length) return;
     setBusy(true);
     await run(async () => {
-      for (const file of list) await saveFile(store, user, file, { conference_id: conference.id, category: "capture", capture_id: c.id });
+      for (const file of photos) await saveFile(store, user, file, { conference_id: conference.id, category: "capture", capture_id: c.id });
     });
     setBusy(false);
   }
@@ -94,9 +101,11 @@ function CaptureDetail({ store, user, run, conference, captures, capture: c, fil
       {(c.people || c.affiliation || c.email) && <p>{[c.people, c.affiliation, c.email].filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}<bdi>{part}</bdi></span>)}</p>}
       {c.notes && <p className="pre" dir="auto">{c.notes}</p>}
       <div className="actions">
-        <label className="button file-pick">{busy ? "שומר…" : "צילום"}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => void addPhotos(e.target.files)} /></label>
-        <label className="button file-pick">מהגלריה<input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => void addPhotos(e.target.files)} /></label>
+        <label className="button file-pick">{busy ? "שומר…" : "צילום"}<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => void addPhotos(e.target)} /></label>
+        <label className="button file-pick">מהגלריה<input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => void addPhotos(e.target)} /></label>
       </div>
+      <p className="hint">אחרי הצילום או הבחירה ייפתח מסך חיתוך, ואפשר לדלג עליו.</p>
+      {cropScreen}
       <Recorder store={store} user={user} run={run} conference={conference} captureId={c.id} />
       <div className="photos">
         {files.map((f) => (

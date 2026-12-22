@@ -27,7 +27,15 @@ export function Dialog({ title, onClose, onSubmit, onDelete, submitLabel = "שמ
   }
 
   return (
-    <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }} aria-label={title}>
+    <dialog ref={ref} aria-label={title}
+      onCancel={(e) => {
+        // Leaving the camera or file picker also sends "cancel", from the input inside the form.
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      // The browser may close it without asking first, for example on a repeated "back".
+      onClose={(e) => { if (e.target === e.currentTarget && !e.currentTarget.open) onClose(); }}>
       <form onSubmit={(e) => { e.preventDefault(); const form = new FormData(e.currentTarget); void perform(() => onSubmit(form)); }}>
         <h2>{title}</h2>
         {children}

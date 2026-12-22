@@ -4,6 +4,7 @@ import { eventsOn, safeUrl, tripDays } from "../src/lib/schedule";
 import { checklistFor, ISAP_2027 } from "../src/lib/templates";
 import { byTopic, contacts } from "../src/lib/captures";
 import { inShekels, toCsv, totals } from "../src/lib/expenses";
+import { dragBox, FULL } from "../src/lib/crop";
 import { draftExpenseForm, formTotals } from "../src/lib/expenseForm";
 import { dayRate, draftRequest, lodgingCap, parseInstitution, requestTotal, type Rates } from "../src/lib/request";
 import type { Capture, ConfEvent, Conference, Expense } from "../src/lib/types";
@@ -164,5 +165,14 @@ describe("institute expense form", () => {
   it("claims meals by receipt when there is no allowance", () => {
     const t = formTotals({ ...form, days: "", advance: "", usdRate: "" }, [expense({ amount: 50, category: "food" })]);
     expect(t).toMatchObject({ total: 50, balance: 50, mealsLeftOut: 0, needsUsdRate: false });
+  });
+});
+
+describe("crop box", () => {
+  it("stays inside the picture and never collapses", () => {
+    expect(dragBox(FULL, "nw", 0.25, 0.5)).toEqual({ x: 0.25, y: 0.5, w: 0.75, h: 0.5 });
+    expect(dragBox(FULL, "se", 0.4, 0.4)).toEqual(FULL);
+    expect(dragBox({ x: 0.25, y: 0.25, w: 0.5, h: 0.5 }, "move", 9, -9)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 });
+    expect(dragBox(FULL, "se", -5, -5).w).toBeCloseTo(0.08);
   });
 });

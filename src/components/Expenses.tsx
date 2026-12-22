@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { formatShort } from "../lib/dates";
 import { CURRENCIES, fetchRate, inShekels, money, totals } from "../lib/expenses";
-import { openFile, removeFiles, saveFile } from "../lib/files";
+import { openFile, removeFiles, saveFile, takeFiles } from "../lib/files";
 import type { Store, User } from "../lib/store";
 import { EXPENSE_CATEGORIES, PAID_BY, type Conference, type Draft, type Expense, type ExpenseCategory, type StoredFile } from "../lib/types";
 import type { Run } from "../useData";
+import { useCropper } from "./Cropper";
 import { Dialog } from "./Dialog";
 
 type Props = { store: Store; user: User; run: Run; conference: Conference; expenses: Expense[]; files: StoredFile[] };
@@ -77,6 +78,7 @@ function ExpenseForm({ store, user, run, conference, expense, last, receipt, onC
   const [rate, setRate] = useState(expense?.rate ? String(expense.rate) : "");
   const [rateNote, setRateNote] = useState("");
   const [photo, setPhoto] = useState<File>();
+  const [crop, cropScreen] = useCropper();
 
   async function findRate() {
     setRateNote("מחפש שער…");
@@ -87,8 +89,9 @@ function ExpenseForm({ store, user, run, conference, expense, last, receipt, onC
       setRateNote("לא נמצא שער. אפשר לרשום אותו ידנית.");
     }
   }
-  function pick(list: FileList | null) {
-    if (list?.[0]) setPhoto(list[0]);
+  async function pick(input: HTMLInputElement) {
+    const [chosen] = await crop(takeFiles(input));
+    if (chosen) setPhoto(chosen);
   }
 
   function submit(form: FormData) {
@@ -116,6 +119,7 @@ function ExpenseForm({ store, user, run, conference, expense, last, receipt, onC
   }
 
   return (
+    <>
     <Dialog title={expense ? "עריכת הוצאה" : "הוצאה חדשה"} onClose={onClose} onSubmit={submit}
       onDelete={expense && {
         confirm: "למחוק את ההוצאה ואת הקבלה שלה?",
@@ -125,12 +129,12 @@ function ExpenseForm({ store, user, run, conference, expense, last, receipt, onC
         }),
       }}>
       <div className="pair">
-        <label className="button file-pick">צילום קבלה<input type="file" accept="image/*" capture="environment" onChange={(e) => pick(e.target.files)} /></label>
-        <label className="button file-pick">בחירת קובץ<input type="file" accept="image/*,application/pdf" onChange={(e) => pick(e.target.files)} /></label>
+        <label className="button file-pick">צילום קבלה<input type="file" accept="image/*" capture="environment" onChange={(e) => void pick(e.target)} /></label>
+        <label className="button file-pick">בחירת קובץ<input type="file" accept="image/*,application/pdf" onChange={(e) => void pick(e.target)} /></label>
       </div>
       {photo ? <p className="hint">קבלה חדשה: <bdi>{photo.name}</bdi></p>
         : receipt ? <button type="button" onClick={() => openFile(store, run, receipt)}>הצגת הקבלה השמורה</button>
-        : <p className="hint">עוד אין קבלה.</p>}
+        : <p className="hint">אחרי הצילום או הבחירה ייפתח מסך לחיתוך התמונה.</p>}
       <div className="pair">
         <label>סכום<input name="amount" type="number" inputMode="decimal" min="0" step="0.01" dir="ltr" defaultValue={expense?.amount} required /></label>
         <label>מטבע
@@ -162,5 +166,7 @@ function ExpenseForm({ store, user, run, conference, expense, last, receipt, onC
         </select>
       </label>
     </Dialog>
+    {cropScreen}
+    </>
   );
 }

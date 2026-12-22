@@ -5,7 +5,7 @@ import type { FileCategory, StoredFile } from "./types";
 export const formatSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 
-const MAX_EDGE = 2200;
+export const MAX_EDGE = 2200;
 
 /** Phone photos are 3 to 10MB. This keeps poster text legible at a fraction of the size. */
 export async function shrinkPhoto(file: File): Promise<File> {
@@ -31,6 +31,13 @@ export async function shrinkPhoto(file: File): Promise<File> {
 }
 
 type Target = { conference_id: string; category: FileCategory; capture_id?: string };
+
+/** Takes the files out of an input and empties it, so the same photo can be chosen again. */
+export function takeFiles(input: HTMLInputElement): File[] {
+  const files = [...(input.files ?? [])];
+  input.value = "";
+  return files;
+}
 
 /** Uploads a file and records it. If the record fails, the upload is removed again. */
 export async function saveFile(store: Store, user: User, original: File, target: Target): Promise<StoredFile> {
