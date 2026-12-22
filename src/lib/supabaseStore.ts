@@ -2,6 +2,7 @@ import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { Store, User } from "./store";
 import type { Table, Tables } from "./types";
 
+const PAGE = 1000;
 const BUCKET = "conference-files";
 const MISSING_TABLE = "PGRST205";
 /** Kept with the account itself, so it follows the user between devices and is there without a network. */
@@ -28,7 +29,8 @@ function writeJson(key: string, value: unknown) {
 
 function forgetLocalCopy() {
   Object.keys(localStorage)
-    .filter((key) => key.startsWith("conf:"))
+    // Notes that were not sent yet exist only here. They are kept under their owner's id until that person signs in again.
+    .filter((key) => key.startsWith("conf:") && !key.startsWith("conf:notes:"))
     .forEach((key) => localStorage.removeItem(key));
 }
 
@@ -81,7 +83,14 @@ export function supabaseStore(url: string, key: string): Store {
     },
     async list<T extends Table>(table: T) {
       const userId = readJson<User>(LAST_USER)?.id ?? "";
-      const { data, error, status } = await client.from(remote(table)).select("*").order("created_at");
+      const data: unknown[] = [];
+      let answer;
+      // The server returns a limited number of rows at a time.
+      do {
+        answer = await client.from(remote(table)).select("*").order("created_at").order("id").range(data.length, data.length + PAGE - 1);
+        data.push(...(answer.data ?? []));
+      } while (answer.data?.length === PAGE);
+      const { error, status } = answer;
       if (error) {
         const saved = readJson<Tables[T][]>(cacheKey(userId, table));
         if (status === 0 && saved) return saved;

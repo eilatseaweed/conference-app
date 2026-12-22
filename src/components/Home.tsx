@@ -6,11 +6,12 @@ import type { Store, User } from "../lib/store";
 import { ISAP_2027 } from "../lib/templates";
 import type { Conference } from "../lib/types";
 import type { Data, Run } from "../useData";
+import { BackupSection } from "./BackupSection";
 import { ConferenceForm, createConference } from "./ConferenceForm";
 
-type Props = { store: Store; user: User; onUser: (user: User) => void; data: Data; run: Run };
+type Props = { store: Store; user: User; onUser: (user: User) => void; data: Data; run: Run; reload: () => Promise<Data> };
 
-export function Home({ store, user, onUser, data, run }: Props) {
+export function Home({ store, user, onUser, data, run, reload }: Props) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const now = today();
@@ -88,6 +89,7 @@ export function Home({ store, user, onUser, data, run }: Props) {
           </ul>
         </section>
       )}
+      <BackupSection store={store} user={user} reload={reload} />
       {adding && <ConferenceForm store={store} user={user} run={run} onClose={() => setAdding(false)} />}
     </main>
   );

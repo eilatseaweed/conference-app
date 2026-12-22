@@ -4,3 +4,5 @@ dist
 .env.local
 .env.*.local
 *institution*.json
+# A backup holds personal details and this repository is public.
+*.zip

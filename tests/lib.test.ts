@@ -7,6 +7,8 @@ import { inShekels, payer, toCsv, totals } from "../src/lib/expenses";
 import { copyName, DOCUMENTS, documentsOf } from "../src/lib/documents";
 import { conferenceNotices, hebrewDay, travelNotice } from "../src/lib/hebrewDays";
 import { diaryDays, emptyDiary, gather } from "../src/lib/diary";
+import { backupPaths, safeName } from "../src/lib/backup";
+import { zip } from "../src/lib/zip";
 import { emptyCard, vCard } from "../src/lib/card";
 import { paginate, pdfOfImages } from "../src/lib/pdfFile";
 import { dragBox, FULL } from "../src/lib/crop";
@@ -332,5 +334,23 @@ describe("conference diary", () => {
     expect(once.studies).toBe("mine\n• A, Dana");
     expect(once.next).toBe("• try it (B)");
     expect(gather(once, captures)).toEqual(once);
+  });
+});
+
+describe("backup", () => {
+  it("gives every file its own valid path", () => {
+    const conference = (id: string) => ({ id, name: "Algae: 2027?", start_date: "2027-11-21" }) as Conference;
+    const file = (id: string, conference_id: string, name: string, category = "receipt") => ({ id, conference_id, name, category }) as StoredFile;
+    const paths = backupPaths([conference("a"), conference("b")], [file("1", "a", "image.jpg"), file("2", "a", "Image.jpg"), file("3", "b", "image.jpg"), file("4", "a", "הרצאה.pdf", "talk")]);
+    expect([...paths.values()]).toEqual([
+      "2027-11-21 Algae_ 2027_/קבלות/image.jpg", "2027-11-21 Algae_ 2027_/קבלות/Image (2).jpg", "2027-11-21 Algae_ 2027_ (2)/קבלות/image.jpg", "2027-11-21 Algae_ 2027_/קבצים/הרצאה.pdf",
+    ]);
+    expect(safeName("..")).toBe("ללא שם");
+  });
+  it("writes an archive with a known checksum", async () => {
+    const bytes = new DataView(await (await zip([{ name: "a.txt", content: new Blob(["123456789"]) }])).arrayBuffer());
+    expect(bytes.getUint32(0, true)).toBe(0x04034b50);
+    expect(bytes.getUint32(14, true)).toBe(0xcbf43926);
+    expect(bytes.getUint32(18, true)).toBe(9);
   });
 });

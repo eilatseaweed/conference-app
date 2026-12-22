@@ -24,13 +24,14 @@ export function useData(store: Store, userId: string, onError: (error: unknown) 
     conferences.sort((a, b) => a.start_date.localeCompare(b.start_date));
     tasks.sort((a, b) => a.position - b.position);
     expenses.sort((a, b) => a.date.localeCompare(b.date));
-    setData({ conferences, events, tasks, files, expenses, captures: captures.map((c) => ({ ...c, ...unsentNotes(userId, c.id) })), places, institutions, forms, cards });
-    return captures;
+    const loaded: Data = { conferences, events, tasks, files, expenses, captures: captures.map((c) => ({ ...c, ...unsentNotes(userId, c.id) })), places, institutions, forms, cards };
+    setData(loaded);
+    return loaded;
   }, [store, userId]);
 
   useEffect(() => {
     // Notes typed without a network are sent on opening the app and whenever the network returns.
-    const load = async () => { if (await sendAllNotes(store, userId, await reload())) await reload(); };
+    const load = async () => { if (await sendAllNotes(store, userId, (await reload()).captures)) await reload(); };
     const start = () => void load().catch(onError);
     start();
     addEventListener("online", start);

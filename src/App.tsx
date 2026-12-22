@@ -83,7 +83,7 @@ function Workspace({ store, user, onUser }: { store: Store; user: User; onUser: 
       ) : id === "card" ? (
         <MyCard store={store} user={user} run={run} data={data} />
       ) : (
-        <Home store={store} user={user} onUser={onUser} data={data} run={run} />
+        <Home reload={reload} store={store} user={user} onUser={onUser} data={data} run={run} />
       )}
     </>
   );
